@@ -8,6 +8,19 @@
         <title>@yield('title', config('app.name'))</title>
 
         <link rel="icon" href="{{ asset('favicon.ico') }}">
+        <link rel="manifest" href="/manifest.json">
+        <meta name="theme-color" content="#b91c1c">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="Jomoto">
+        <link rel="apple-touch-icon" href="/images/pwa-icon-192.png">
+        <script>
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('/sw.js').catch(function () {});
+                });
+            }
+        </script>
 
         <link rel="stylesheet" href="{{ asset('assets/css/reset.css') }}?v=4">
         <link rel="stylesheet" href="{{ asset('assets/css/variables.css') }}?v=3">
