@@ -201,152 +201,70 @@ class OrderResource extends Resource
                     }),
             ])
             ->actions([
-                Actions\ViewAction::make(),
-                Actions\EditAction::make()->label('Edit Faktur & SPK'),
-                Actions\Action::make('verify_order')
-                    ->label('Verifikasi')
-                    ->icon('heroicon-o-check-badge')
-                    ->color('success')
-                    ->visible(fn (Order $record) => ! $record->is_admin_verified)
-                    ->requiresConfirmation()
-                    ->modalHeading('Verifikasi Data Faktur & SPK')
-                    ->modalDescription('Apakah Anda yakin ingin memverifikasi dokumen pesanan ini dan merilis izin cetak ke customer?')
-                    ->action(function (Order $record) {
-                        $record->update([
-                            'is_admin_verified' => true,
-                            'admin_verified_at' => now(),
-                            'admin_verified_by' => auth()->id(),
-                        ]);
-                        Notification::make()
-                            ->title('Dokumen Berhasil Diverifikasi')
-                            ->body("Order {$record->order_no} berhasil diverifikasi.")
-                            ->success()
-                            ->send();
-                    }),
-                Actions\Action::make('print_motor_invoice')
-                    ->label('Cetak Faktur Motor')
-                    ->icon('heroicon-o-document-arrow-down')
+                Actions\EditAction::make()
+                    ->label('Edit'),
+                Actions\ActionGroup::make([
+                    Actions\Action::make('print_motor_invoice')
+                        ->label('Cetak Faktur Motor')
+                        ->icon('heroicon-o-document-arrow-down')
+                        ->visible(fn (Order $record) => $record->hasVehicle() && ($record->isFullyPaid() || $record->status === 'completed'))
+                        ->url(fn (Order $record): string => route('admin.orders.motor-invoice', ['order' => $record]))
+                        ->openUrlInNewTab(),
+                    Actions\Action::make('print_spk')
+                        ->label('Cetak SPK')
+                        ->icon('heroicon-o-clipboard-document-check')
+                        ->visible(fn (Order $record) => $record->hasVehicle())
+                        ->url(fn (Order $record): string => route('admin.orders.spk', ['order' => $record]))
+                        ->openUrlInNewTab(),
+                    Actions\Action::make('print_receipt_dp')
+                        ->label('Cetak Kwitansi DP')
+                        ->icon('heroicon-o-receipt-percent')
+                        ->visible(fn (Order $record) => ($record->dp_amount > 0) && ($record->isDpPaid() || $record->isFullyPaid() || $record->paid_at !== null))
+                        ->url(fn (Order $record): string => route('admin.orders.receipt', ['order' => $record, 'type' => 'dp']))
+                        ->openUrlInNewTab(),
+                    Actions\Action::make('print_receipt_lns')
+                        ->label('Cetak Kwitansi Pelunasan')
+                        ->icon('heroicon-o-receipt-percent')
+                        ->visible(fn (Order $record) => $record->isFullyPaid() || $record->status === 'completed')
+                        ->url(fn (Order $record): string => route('admin.orders.receipt', ['order' => $record, 'type' => 'lns']))
+                        ->openUrlInNewTab(),
+                ])
+                    ->label('Cetak')
+                    ->icon('heroicon-o-printer')
                     ->color('info')
-                    ->visible(fn (Order $record) => $record->hasVehicle())
-                    ->url(fn (Order $record): string => route('admin.orders.motor-invoice', ['order' => $record]))
-                    ->openUrlInNewTab(),
-                Actions\Action::make('print_spk')
-                    ->label('Cetak SPK')
-                    ->icon('heroicon-o-clipboard-document-check')
-                    ->color('primary')
-                    ->visible(fn (Order $record) => $record->hasVehicle())
-                    ->url(fn (Order $record): string => route('admin.orders.spk', ['order' => $record]))
-                    ->openUrlInNewTab(),
-                Actions\Action::make('print_parts_invoice')
-                    ->label('Cetak Faktur Sukucadang')
-                    ->icon('heroicon-o-wrench-screwdriver')
-                    ->color('warning')
-                    ->visible(fn (Order $record) => $record->hasParts())
-                    ->url(fn (Order $record): string => route('admin.orders.parts-invoice', ['order' => $record]))
-                    ->openUrlInNewTab(),
-                Actions\Action::make('print_receipt')
-                    ->label('Cetak Kwitansi')
-                    ->icon('heroicon-o-receipt-percent')
-                    ->color('success')
-                    ->visible(fn (Order $record) => $record->status === 'paid' || $record->payment_status === 'paid' || (bool) $record->paid_at)
-                    ->url(fn (Order $record): string => route('admin.orders.receipt', ['order' => $record]))
-                    ->openUrlInNewTab(),
-                Actions\Action::make('credit_detail')
-                    ->label('Detail Kredit')
-                    ->icon('heroicon-o-credit-card')
-                    ->color('purple')
-                    ->visible(fn (Order $record) => $record->isCredit() && $record->creditApplication !== null)
-                    ->url(fn (Order $record) => \App\Filament\Resources\CreditApplicationResource::getUrl('view', ['record' => $record->creditApplication]))
-                    ->openUrlInNewTab(),
-                Actions\Action::make('mark_paid')
-                    ->label('Mark Paid')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn (Order $record) => $record->status === 'unpaid' && ! $record->isCredit())
-                    ->requiresConfirmation()
-                    ->action(function (Order $record) {
-                        app(OrderService::class)->markAsPaid($record);
-                    }),
-                Actions\Action::make('ready_for_delivery')
-                    ->label('Ready For Delivery')
-                    ->icon('heroicon-o-truck')
-                    ->color('info')
-                    ->visible(fn (?Order $record) => $record?->is_indent && $record?->indent_status === 'waiting_stock')
-                    ->requiresConfirmation()
-                    ->action(function (Order $record) {
-                        $record->update([
-                            'indent_status' => 'waiting_payment',
-                            'status' => 'unpaid',
-                        ]);
-                    }),
-                Actions\Action::make('process')
-                    ->label('Process')
+                    ->button(),
+                Actions\Action::make('process_stage')
+                    ->label(fn (Order $record) => match ($record->status) {
+                        'paid' => 'Proses Pesanan',
+                        'processing' => $record->isDealerPickup() ? 'Siap Diambil' : 'Kirim Pesanan',
+                        'shipped' => 'Selesaikan Pesanan',
+                        default => 'Proses Pesanan / Siap Diambil',
+                    })
                     ->icon('heroicon-o-arrow-path')
-                    ->color('purple')
-                    ->visible(fn (Order $record) => $record->status === 'paid')
-                    ->requiresConfirmation()
-                    ->action(function (Order $record) {
-                        app(OrderService::class)->processOrder($record);
-                    }),
-                Actions\Action::make('ship')
-                    ->label('Ship')
-                    ->icon('heroicon-o-truck')
-                    ->color('orange')
-                    ->visible(fn (Order $record) => $record->status === 'processing' && ! $record->isDealerPickup())
-                    ->form([
-                        Forms\Components\TextInput::make('courier')
-                            ->label('Courier')
-                            ->required()
-                            ->default(fn (Order $record) => strtoupper($record->shipping_snapshot['courier'] ?? '')),
-                        Forms\Components\TextInput::make('receipt')
-                            ->label('Receipt Number')
-                            ->required(),
-                    ])
-                    ->action(function (Order $record, array $data) {
-                        app(OrderService::class)->markAsShipped($record, $data['courier'], $data['receipt']);
-                    }),
-
-                Actions\Action::make('ready_for_pickup')
-                    ->label('Siap Diambil')
-                    ->icon('heroicon-o-building-storefront')
                     ->color('success')
-                    ->visible(fn (Order $record) => $record->status === 'processing' && $record->isDealerPickup())
+                    ->visible(fn (Order $record) => in_array($record->status, ['paid', 'processing', 'shipped'], true))
                     ->requiresConfirmation()
                     ->action(function (Order $record) {
-                        app(OrderService::class)->markAsShipped($record, 'dealer_pickup', 'Siap Diambil');
-                    }),
-                Actions\Action::make('complete')
-                    ->label('Complete')
-                    ->icon('heroicon-o-flag')
-                    ->color('success')
-                    ->visible(fn (Order $record) => $record->status === 'shipped')
-                    ->requiresConfirmation()
-                    ->action(function (Order $record) {
-                        app(OrderService::class)->markAsCompleted($record);
+                        $service = app(OrderService::class);
+                        if ($record->status === 'paid') {
+                            $service->processOrder($record);
+                        } elseif ($record->status === 'processing') {
+                            $service->markAsShipped($record, $record->isDealerPickup() ? 'dealer_pickup' : 'kurir', $record->isDealerPickup() ? 'Siap Diambil' : '-');
+                        } elseif ($record->status === 'shipped') {
+                            $service->markAsCompleted($record);
+                        }
                     }),
                 Actions\Action::make('cancel')
                     ->label('Cancel')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn (Order $record) => in_array($record->status, ['unpaid', 'paid', 'processing']))
+                    ->visible(fn (Order $record) => in_array($record->status, ['unpaid', 'paid', 'processing'], true))
                     ->requiresConfirmation()
                     ->action(function (Order $record) {
                         app(OrderService::class)->cancelOrder($record);
                     }),
-                Actions\DeleteAction::make()
-                    ->label('Delete')
-                    ->icon('heroicon-o-trash')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Delete Order')
-                    ->modalDescription('Are you sure you want to delete this order? This action cannot be undone and will also delete all related items, payments, and shipments.')
-                    ->modalSubmitActionLabel('Yes, delete order'),
             ])
-            ->bulkActions([
-                Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->bulkActions([]);
     }
 
     public static function form(Schema $schema): Schema

@@ -166,13 +166,18 @@ class Order extends Model
         return (bool) $this->is_admin_verified;
     }
 
+    public static function roundToNearestThousand(float|int $amount): int
+    {
+        return (int) (round($amount / 1000, 0, PHP_ROUND_HALF_UP) * 1000);
+    }
+
     public static function generateMotorInvoiceNumber(): string
     {
         $year = now()->format('Y');
         $pattern = "%/FPSM-T/{$year}";
 
         $lastInvoice = self::where('invoice_no', 'like', $pattern)
-            ->orderBy('invoice_no', 'desc')
+            ->orderByRaw('CAST(SUBSTRING_INDEX(invoice_no, "/", 1) AS UNSIGNED) DESC')
             ->value('invoice_no');
 
         $seq = 1;
@@ -181,6 +186,41 @@ class Order extends Model
         }
 
         return sprintf('%03d/FPSM-T/%s', $seq, $year);
+    }
+
+    public static function generateSpkNumber(): string
+    {
+        $year = now()->format('Y');
+        $pattern = "%/SPK-JMC/{$year}";
+
+        $lastSpk = self::where('spk_no', 'like', $pattern)
+            ->orderByRaw('CAST(SUBSTRING_INDEX(spk_no, "/", 1) AS UNSIGNED) DESC')
+            ->value('spk_no');
+
+        $seq = 1;
+        if ($lastSpk && preg_match('/^(\d+)\/SPK-JMC\/' . $year . '$/', $lastSpk, $m)) {
+            $seq = (int) $m[1] + 1;
+        }
+
+        return sprintf('%03d/SPK-JMC/%s', $seq, $year);
+    }
+
+    public static function generateReceiptNumber(string $type = 'lns'): string
+    {
+        $year = now()->format('Y');
+        $prefix = strtoupper($type) === 'DP' ? 'KW-DP' : 'KW-LNS';
+        $pattern = "%/{$prefix}/{$year}";
+
+        $lastReceipt = self::where('receipt_no', 'like', $pattern)
+            ->orderByRaw('CAST(SUBSTRING_INDEX(receipt_no, "/", 1) AS UNSIGNED) DESC')
+            ->value('receipt_no');
+
+        $seq = 1;
+        if ($lastReceipt && preg_match('/^(\d+)\/' . $prefix . '\/' . $year . '$/', $lastReceipt, $m)) {
+            $seq = (int) $m[1] + 1;
+        }
+
+        return sprintf('%03d/%s/%s', $seq, $prefix, $year);
     }
 
     /**
@@ -207,7 +247,7 @@ class Order extends Model
         $afterDiscount = max(0, $subtotal - $discount);
 
         return [
-            'spk_no' => $this->spk_no ?: $this->order_no,
+            'spk_no' => $this->spk_no ?: self::generateSpkNumber(),
             'spk_date' => $this->spk_date ? Carbon::parse($this->spk_date)->toDateString() : ($this->created_at ? Carbon::parse($this->created_at)->toDateString() : now()->toDateString()),
             'spk_order_date' => $this->spk_order_date ? Carbon::parse($this->spk_order_date)->toDateString() : ($this->spk_date ? Carbon::parse($this->spk_date)->toDateString() : ($this->created_at ? Carbon::parse($this->created_at)->toDateString() : now()->toDateString())),
             'buyer_name' => $buyerName,
@@ -264,7 +304,9 @@ class Order extends Model
 
         if ($isDp) {
             $amount = (float) ($this->dp_amount ?: 500000);
-            $receiptNo = $this->receipt_no ? $this->receipt_no . '-DP' : 'KW-DP-' . $this->order_no;
+            $receiptNo = ($this->receipt_no && str_contains($this->receipt_no, 'KW-DP'))
+                ? $this->receipt_no
+                : self::generateReceiptNumber('dp');
             $paymentFor = 'Pembayaran Uang Muka (DP) / Tanda Jadi ' . $itemName;
         } else {
             if ($this->isCashVehicle() && $this->dp_amount > 0) {
@@ -274,7 +316,9 @@ class Order extends Model
                 $amount = (float) $this->total;
                 $paymentFor = $this->receipt_payment_for ?: ('Pelunasan ' . $itemName);
             }
-            $receiptNo = $this->receipt_no ?: ('KW-LNS-' . $this->order_no);
+            $receiptNo = ($this->receipt_no && str_contains($this->receipt_no, 'KW-LNS'))
+                ? $this->receipt_no
+                : self::generateReceiptNumber('lns');
         }
 
         return [

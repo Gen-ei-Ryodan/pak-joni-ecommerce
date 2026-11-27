@@ -124,4 +124,42 @@ class Item extends Model
     {
         return $this->morphMany(StockMutation::class, 'stockable');
     }
+
+    /**
+     * Extract engine CC from specifications or item name.
+     */
+    public function engineCc(): ?int
+    {
+        $spec = $this->specifications()
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(`key`) LIKE ?', ['%cc%'])
+                    ->orWhereRaw('LOWER(`key`) LIKE ?', ['%kapasitas%'])
+                    ->orWhereRaw('LOWER(`key`) LIKE ?', ['%displacement%'])
+                    ->orWhereRaw('LOWER(`key`) LIKE ?', ['%silinder%']);
+            })
+            ->first();
+
+        if ($spec && preg_match('/(\d{2,4})/', (string) $spec->value, $m)) {
+            return (int) $m[1];
+        }
+
+        if (preg_match('/(\d{2,4})\s*(?:cc)?/i', (string) $this->name, $m)) {
+            $val = (int) $m[1];
+            if ($val >= 50 && $val <= 2000) {
+                return $val;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Motor DP amount based on engine CC: <250cc = Rp500.000, >=250cc = Rp1.000.000.
+     */
+    public function getMotorDpAmount(): int
+    {
+        $cc = $this->engineCc();
+
+        return ($cc !== null && $cc >= 250) ? 1000000 : 500000;
+    }
 }

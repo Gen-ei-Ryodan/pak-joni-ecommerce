@@ -284,16 +284,17 @@ class CheckoutController extends Controller
             $isCashMotor = $hasVehicle; // Cash scheme: DP Rp 500.000 for motor/ATV
 
             if ($isCashMotor) {
-                $dpAmount = 500000;
-                $remainingAmount = max(0, $fullTotal - 500000);
-                $total = 500000;
+                $dpAmount = $this->getVehicleDpAmount($cart);
+                $fullTotal = Order::roundToNearestThousand($fullTotal);
+                $remainingAmount = max(0, $fullTotal - $dpAmount);
+                $total = $dpAmount;
                 $hasIndent = false;
             } else {
                 $hasIndent = $this->hasIndentItems($cart);
                 $indentCalc = $hasIndent ? $this->calculateIndentAmounts($cart) : ['dp' => 0, 'remaining' => 0];
                 $dpAmount = $indentCalc['dp'];
                 $remainingAmount = $indentCalc['remaining'];
-                $total = $fullTotal;
+                $total = Order::roundToNearestThousand($fullTotal);
             }
 
             $shipping = null;
@@ -574,24 +575,25 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
             }
 
             if (! $isCredit && $hasVehicle) {
-                // Skema Cash Sepeda Motor & ATV: DP Rp 500.000 dan Pelunasan sisa
-                $dpAmount = 500000;
-                $fullOrderCost = $subtotal + $shippingCost - $voucherDiscount;
-                $remainingAmount = max(0, $fullOrderCost - 500000);
-                $total = 500000; // Customer bayar DP Rp 500.000 sekarang
+                // Skema Cash Sepeda Motor & ATV: DP berdasarkan CC (<250cc = 500rb, >=250cc = 1jt)
+                $dpAmount = $this->getVehicleDpAmount($cart);
+                $fullOrderCost = Order::roundToNearestThousand($subtotal + $shippingCost - $voucherDiscount);
+                $remainingAmount = max(0, $fullOrderCost - $dpAmount);
+                $total = $dpAmount;
                 $hasIndent = false;
             } elseif ($isCredit) {
                 $hasIndent = false;
-                $dpAmount = 0;
-                $remainingAmount = 0;
-                $total = $subtotal + $shippingCost - $voucherDiscount;
+                $dpAmount = $this->getVehicleDpAmount($cart);
+                $fullOrderCost = Order::roundToNearestThousand($subtotal + $shippingCost - $voucherDiscount);
+                $remainingAmount = max(0, $fullOrderCost - $dpAmount);
+                $total = $dpAmount;
             } else {
                 // Sparepart only
                 $hasIndent = $this->hasIndentItems($cart);
                 $indentCalc = $hasIndent ? $this->calculateIndentAmounts($cart) : ['dp' => 0, 'remaining' => 0];
                 $dpAmount = $indentCalc['dp'];
                 $remainingAmount = $indentCalc['remaining'];
-                $total = $subtotal - $remainingAmount + $shippingCost - $voucherDiscount;
+                $total = Order::roundToNearestThousand($subtotal - $remainingAmount + $shippingCost - $voucherDiscount);
             }
             $isIndent = $hasIndent;
 
@@ -624,8 +626,8 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
                 'buyer_name' => $user->name,
                 'buyer_phone' => $user->phone ?? $request->input('phone'),
                 'buyer_nik' => $user->ktp_no ?? $request->input('ktp_no'),
-                'spk_dp_amount' => ($hasVehicle && ! $isCredit) ? 500000 : null,
-                'booking_fee' => ($hasVehicle && ! $isCredit) ? 500000 : null,
+                'spk_dp_amount' => $hasVehicle ? $dpAmount : null,
+                'booking_fee' => $hasVehicle ? $dpAmount : null,
                 'spk_payment_type' => $isCredit ? 'credit' : 'cash',
             ]);
 
@@ -794,13 +796,29 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
             }
         }
 
-        $dp = (int) round($indentSubtotal * 0.5);
+        $roundedIndent = Order::roundToNearestThousand($indentSubtotal);
+        $dp = Order::roundToNearestThousand($roundedIndent * 0.5);
 
         return [
             'dp' => $dp,
-            'remaining' => (int) round($indentSubtotal) - $dp,
-            'indent_subtotal' => $indentSubtotal,
+            'remaining' => max(0, $roundedIndent - $dp),
+            'indent_subtotal' => $roundedIndent,
         ];
+    }
+
+    private function getVehicleDpAmount($cart): int
+    {
+        $maxDp = 500000;
+        foreach ($cart->items as $it) {
+            if ($it->purchasable_type === \App\Models\Item::class && $it->purchasable) {
+                $dp = $it->purchasable->getMotorDpAmount();
+                if ($dp > $maxDp) {
+                    $maxDp = $dp;
+                }
+            }
+        }
+
+        return $maxDp;
     }
 
     private function hasIndentItems(Cart $cart): bool

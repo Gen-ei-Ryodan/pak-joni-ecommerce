@@ -105,7 +105,7 @@ class ItemResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('brand_id')->label('Brand')
                     ->relationship('brand', 'name')->searchable()->preload(),
-                Tables\Filters\SelectFilter::make('compatibleMotors')->label('Motor')
+                Tables\Filters\SelectFilter::make('compatibleMotors')->label('Motor Kompatibel')
                     ->relationship('compatibleMotors', 'name')
                     ->multiple()
                     ->searchable()

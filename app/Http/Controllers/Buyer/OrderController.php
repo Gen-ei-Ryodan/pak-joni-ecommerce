@@ -140,6 +140,31 @@ class OrderController extends Controller
     {
         $shippedLabel = $order->isDealerPickup() ? 'Siap Diambil' : 'Shipped';
 
+        if ($order->isCashVehicle()) {
+            $dpPaid = $order->isDpPaid() || $order->isFullyPaid() || in_array($order->status, ['paid', 'processing', 'shipped', 'completed'], true);
+            $fullyPaid = $order->isFullyPaid();
+            $processing = in_array($order->status, ['processing', 'shipped', 'completed'], true);
+            $shipped = in_array($order->status, ['shipped', 'completed'], true);
+            $completed = $order->status === 'completed';
+
+            $tl = [
+                ['label' => 'Order Dibuat', 'time' => $order->created_at, 'done' => true],
+                ['label' => 'Pembayaran DP', 'time' => $order->created_at, 'done' => $dpPaid || $order->status !== 'unpaid'],
+                ['label' => 'Pembayaran DP Berhasil', 'time' => $dpPaid ? ($order->paid_at ?? $order->updated_at) : null, 'done' => $dpPaid],
+                ['label' => 'Pemesanan Diproses', 'time' => $processing ? $order->updated_at : null, 'done' => $processing],
+                ['label' => 'Pembayaran Pelunasan', 'time' => $processing ? $order->updated_at : null, 'done' => $fullyPaid],
+                ['label' => 'Pembayaran Pelunasan Berhasil', 'time' => $fullyPaid ? ($order->paid_at ?? $order->updated_at) : null, 'done' => $fullyPaid],
+                ['label' => 'Siap Diambil / Shipped', 'time' => $order->shipped_at, 'done' => $shipped],
+                ['label' => 'Complete', 'time' => $order->completed_at, 'done' => $completed],
+            ];
+
+            if ($order->status === 'cancelled') {
+                $tl[] = ['label' => 'Cancelled', 'time' => $order->cancelled_at, 'done' => true];
+            }
+
+            return $tl;
+        }
+
         $tl = [];
         $tl[] = ['label' => 'Order Created', 'time' => $order->created_at, 'done' => true];
         $tl[] = ['label' => 'Awaiting Payment', 'time' => $order->created_at, 'done' => $order->status !== 'unpaid' || $order->payment_status === 'paid'];
