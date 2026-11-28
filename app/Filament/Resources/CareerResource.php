@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\CareerResource\Pages;
 use App\Models\Career;
 use Filament\Forms;
@@ -18,6 +20,10 @@ use UnitEnum;
 
 class CareerResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'careers';
+
     protected static ?string $model = Career::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-briefcase';
     protected static ?string $navigationLabel = 'Karir';

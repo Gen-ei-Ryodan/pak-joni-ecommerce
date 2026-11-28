@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\CsrArticleResource\Pages;
 use App\Models\CsrArticle;
 use Filament\Forms;
@@ -17,6 +19,10 @@ use UnitEnum;
 
 class CsrArticleResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'csr_articles';
+
     protected static ?string $model = CsrArticle::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-heart';
     protected static ?string $navigationLabel = 'CSR';

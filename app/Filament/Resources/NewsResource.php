@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\NewsResource\Pages;
 use App\Models\News;
 use Filament\Forms;
@@ -17,6 +19,10 @@ use UnitEnum;
 
 class NewsResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'news';
+
     protected static ?string $model = News::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-newspaper';
     protected static string|UnitEnum|null $navigationGroup = 'Content';

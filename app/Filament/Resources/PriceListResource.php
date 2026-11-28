@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\PriceListResource\Pages;
 use App\Models\ItemPriceList;
 use BackedEnum;
@@ -15,6 +17,10 @@ use UnitEnum;
 
 class PriceListResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'price_lists';
+
     protected static ?string $model = ItemPriceList::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';

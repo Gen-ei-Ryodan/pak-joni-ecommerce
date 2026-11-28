@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\DealerResource\Pages;
 use App\Models\Dealer;
 use Filament\Forms;
@@ -15,6 +17,10 @@ use UnitEnum;
 
 class DealerResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'dealers';
+
     protected static ?string $model = Dealer::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-map-pin';
     protected static string|UnitEnum|null $navigationGroup = 'Content';

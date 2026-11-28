@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\CategoryResource\Pages;
 use App\Models\Category;
 use App\Models\CategoryType;
@@ -18,6 +20,10 @@ use UnitEnum;
 
 class CategoryResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'categories';
+
     protected static ?string $model = Category::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-tag';
     protected static ?string $navigationLabel = 'Kategori';

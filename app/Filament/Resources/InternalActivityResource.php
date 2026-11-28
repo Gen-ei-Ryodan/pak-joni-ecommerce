@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\InternalActivityResource\Pages;
 use App\Models\InternalActivity;
 use Filament\Forms;
@@ -17,6 +19,10 @@ use UnitEnum;
 
 class InternalActivityResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'internal_activities';
+
     protected static ?string $model = InternalActivity::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
     protected static ?string $navigationLabel = 'Keg. Internal';

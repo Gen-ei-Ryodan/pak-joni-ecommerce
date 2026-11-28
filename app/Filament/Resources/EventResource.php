@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\EventResource\Pages;
 use App\Models\Event;
 use Filament\Forms;
@@ -17,6 +19,10 @@ use UnitEnum;
 
 class EventResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'events';
+
     protected static ?string $model = Event::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
     protected static ?string $navigationLabel = 'Events';

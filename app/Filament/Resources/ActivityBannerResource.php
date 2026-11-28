@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\ActivityBannerResource\Pages;
 use App\Models\Banner;
 use BackedEnum;
@@ -18,6 +20,10 @@ use UnitEnum;
 
 class ActivityBannerResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'activity_banners';
+
     protected static ?string $model = Banner::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';

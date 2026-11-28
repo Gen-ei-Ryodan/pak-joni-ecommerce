@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\QuotationRequestResource\Pages;
 use App\Models\QuotationRequest;
 use Filament\Actions;
@@ -18,6 +20,10 @@ use UnitEnum;
 
 class QuotationRequestResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'quotation_requests';
+
     protected static ?string $model = QuotationRequest::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
     protected static string|UnitEnum|null $navigationGroup = 'Inbox';

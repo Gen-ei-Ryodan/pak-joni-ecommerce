@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\ItemResource\Pages;
 use App\Models\CategoryType;
 use App\Models\Item;
@@ -21,6 +23,10 @@ use UnitEnum;
 
 class ItemResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'items';
+
     protected static ?string $model = Item::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cube';
     protected static ?string $navigationLabel = 'Item';

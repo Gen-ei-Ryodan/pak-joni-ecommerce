@@ -8,12 +8,13 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['role', 'name', 'email', 'password', 'phone', 'ktp_no', 'last_login_at', 'last_login_ip', 'login_count'])]
+#[Fillable(['role', 'role_id', 'name', 'email', 'password', 'phone', 'ktp_no', 'last_login_at', 'last_login_ip', 'login_count'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -22,6 +23,7 @@ class User extends Authenticatable implements FilamentUser
 
     protected $fillable = [
         'role',
+        'role_id',
         'name',
         'email',
         'password',
@@ -49,14 +51,39 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
+    public function assignedRole(): BelongsTo
+    {
+        return $this->belongsTo(Role::class, 'role_id');
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        if ($this->assignedRole?->is_super_admin) {
+            return true;
+        }
+
+        return $this->role_id === null && $this->role === 'admin';
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        $permissions = $this->assignedRole?->permissions ?? [];
+
+        return in_array($permission, $permissions, true);
+    }
+
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->isSuperAdmin() || $this->assignedRole !== null;
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->role === 'admin';
+        return $this->isSuperAdmin() || $this->assignedRole !== null;
     }
 
     public function recordLogin(?string $ip = null): void

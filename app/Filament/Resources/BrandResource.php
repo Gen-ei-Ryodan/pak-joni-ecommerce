@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\BrandResource\Pages;
 use App\Models\Brand;
 use BackedEnum;
@@ -17,6 +19,10 @@ use UnitEnum;
 
 class BrandResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'brands';
+
     protected static ?string $model = Brand::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
     protected static string|UnitEnum|null $navigationGroup = 'Catalog';

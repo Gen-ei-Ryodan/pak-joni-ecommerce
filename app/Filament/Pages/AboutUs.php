@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\HasModulePermissions;
 use App\Models\CompanyProfile;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor;
@@ -18,7 +19,10 @@ use UnitEnum;
 
 class AboutUs extends Page implements HasForms
 {
+    use HasModulePermissions;
     use InteractsWithForms;
+
+    protected static string $permissionModule = 'about_us';
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-information-circle';
 
@@ -84,6 +88,8 @@ class AboutUs extends Page implements HasForms
 
     public function save(): void
     {
+        abort_unless(auth()->user()?->hasPermission('about_us.manage'), 403);
+
         $data = $this->form->getState();
 
         foreach ($data as $key => $value) {

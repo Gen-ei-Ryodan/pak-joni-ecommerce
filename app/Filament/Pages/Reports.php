@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Models\CreditApplication;
 use App\Models\Item;
 use App\Models\Order;
@@ -14,6 +16,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class Reports extends Page
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'reports';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar-square';
     protected static ?string $navigationLabel = 'Laporan';
     protected static ?string $title = 'Laporan & Analitik Jomoto Center';
@@ -285,6 +291,8 @@ class Reports extends Page
 
     public function exportCsv(): StreamedResponse
     {
+        abort_unless(auth()->user()?->hasPermission('reports.export'), 403);
+
         $filename = 'laporan-' . $this->activeTab . '-' . now()->format('Ymd_His') . '.csv';
         $data = $this->getReportData();
         $rows = $data['rows'] ?? collect();

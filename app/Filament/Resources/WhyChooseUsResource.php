@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\WhyChooseUsResource\Pages;
 use App\Models\WhyChooseUs;
 use Filament\Forms;
@@ -15,6 +17,10 @@ use UnitEnum;
 
 class WhyChooseUsResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'why_choose_us';
+
     protected static ?string $model = WhyChooseUs::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-check-badge';
     protected static ?string $navigationLabel = 'Mengapa Memilih';

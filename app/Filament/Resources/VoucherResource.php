@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\VoucherResource\Pages;
 use App\Models\Voucher;
 use Filament\Forms;
@@ -19,6 +21,10 @@ use UnitEnum;
 
 class VoucherResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'vouchers';
+
     protected static ?string $model = Voucher::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-ticket';
     protected static ?string $navigationLabel = 'Voucher';

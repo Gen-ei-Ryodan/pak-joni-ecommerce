@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\ShowroomGalleryResource\Pages;
 use App\Models\ShowroomGallery;
 use BackedEnum;
@@ -15,6 +17,10 @@ use UnitEnum;
 
 class ShowroomGalleryResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'showroom_galleries';
+
     protected static ?string $model = ShowroomGallery::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-photo';

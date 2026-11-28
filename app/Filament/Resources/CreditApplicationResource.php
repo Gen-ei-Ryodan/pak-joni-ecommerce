@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\CreditApplicationResource\Pages;
 use App\Models\CreditApplication;
 use App\Models\CreditPayment;
@@ -26,6 +28,10 @@ use UnitEnum;
  */
 class CreditApplicationResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'credit_applications';
+
     protected static ?string $model = CreditApplication::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';

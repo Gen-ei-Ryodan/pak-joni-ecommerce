@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\UserResource\Pages;
 use App\Models\User;
 use BackedEnum;
@@ -20,6 +21,10 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'users';
+
     protected static ?string $model = User::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-users';
@@ -36,14 +41,14 @@ class UserResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return true;
+        return static::canViewAny();
     }
 
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
             ->withCount('orders')
-            ->with(['orders.items', 'addresses']);
+            ->with(['orders.items', 'addresses', 'assignedRole']);
     }
 
     public static function table(Table $table): Table
@@ -81,6 +86,12 @@ class UserResource extends Resource
                         'buyer' => 'Customer / Buyer',
                         default => ucfirst($state),
                     }),
+
+                Tables\Columns\TextColumn::make('assignedRole.name')
+                    ->label('Custom Role')
+                    ->badge()
+                    ->color('primary')
+                    ->placeholder('-'),
 
                 Tables\Columns\TextColumn::make('orders_count')
                     ->label('Total Pesanan')
@@ -174,6 +185,16 @@ class UserResource extends Resource
                         ])
                         ->default('buyer')
                         ->required(),
+
+                    Forms\Components\Select::make('role_id')
+                        ->label('Custom Role (RBAC)')
+                        ->relationship('assignedRole', 'name')
+                        ->searchable()
+                        ->preload()
+                        ->nullable()
+                        ->live()
+                        ->afterStateUpdated(fn ($state, callable $set) => filled($state) ? $set('role', 'admin') : null)
+                        ->helperText('Opsional: pilih role custom untuk akses admin granular.'),
 
                     Forms\Components\TextInput::make('password')
                         ->label('Password')

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\HeroVideoResource\Pages;
 use App\Models\HeroVideo;
 use BackedEnum;
@@ -18,6 +20,10 @@ use UnitEnum;
 
 class HeroVideoResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'hero_videos';
+
     protected static ?string $model = HeroVideo::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-video-camera';

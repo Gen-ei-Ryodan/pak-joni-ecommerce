@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\StoreAddressResource\Pages;
 use App\Models\StoreAddress;
 use Filament\Actions;
@@ -18,6 +20,10 @@ use UnitEnum;
 
 class StoreAddressResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'store_addresses';
+
     protected static ?string $model = StoreAddress::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-map-pin';

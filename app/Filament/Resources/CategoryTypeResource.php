@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\CategoryTypeResource\Pages;
 use App\Models\CategoryType;
 use Filament\Forms;
@@ -17,6 +19,10 @@ use UnitEnum;
 
 class CategoryTypeResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'category_types';
+
     protected static ?string $model = CategoryType::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-squares-plus';
     protected static ?string $navigationLabel = 'Category Types';

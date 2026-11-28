@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Exports\OrderExport;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Models\Order;
@@ -23,6 +25,10 @@ use UnitEnum;
 
 class OrderResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'orders';
+
     protected static ?string $model = Order::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
@@ -193,7 +199,9 @@ class OrderResource extends Resource
                     ->label('Export Excel')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('success')
+                    ->visible(fn (): bool => auth()->user()?->hasPermission('orders.export') ?? false)
                     ->action(function () {
+                        abort_unless(auth()->user()?->hasPermission('orders.export'), 403);
                         $export = new OrderExport;
                         $fileName = $export->export();
 

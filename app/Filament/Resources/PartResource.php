@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+
+use App\Filament\Concerns\HasModulePermissions;
 use App\Filament\Resources\PartResource\Pages;
 use App\Models\CategoryType;
 use App\Models\Item;
@@ -28,6 +30,10 @@ use UnitEnum;
 
 class PartResource extends Resource
 {
+    use HasModulePermissions;
+
+    protected static string $permissionModule = 'parts';
+
     protected static ?string $model = Part::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
