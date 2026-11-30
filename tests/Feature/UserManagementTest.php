@@ -105,16 +105,28 @@ class UserManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get('/admin/users')
+            ->get('/admin/customers')
             ->assertSuccessful()
             ->assertSee('Joni Client')
             ->assertSee('joni@client.com');
 
         $this->actingAs($admin)
-            ->get("/admin/users/{$client->id}")
+            ->get("/admin/customers/{$client->id}")
             ->assertSuccessful()
             ->assertSee('Joni Client')
             ->assertSee('ORD-TEST-001')
             ->assertSee('Yamaha Aerox 155');
+
+        $staffAdmin = User::factory()->create([
+            'name' => 'Admin Staff',
+            'email' => 'staff@admin.com',
+            'role' => 'admin',
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin/users')
+            ->assertSuccessful()
+            ->assertSee('Admin Staff')
+            ->assertSee('staff@admin.com');
     }
 }

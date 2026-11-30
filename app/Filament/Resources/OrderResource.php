@@ -211,6 +211,8 @@ class OrderResource extends Resource
             ->actions([
                 Actions\EditAction::make()
                     ->label('Edit'),
+                Actions\DeleteAction::make()
+                    ->label('Delete'),
                 Actions\ActionGroup::make([
                     Actions\Action::make('print_motor_invoice')
                         ->label('Cetak Faktur Motor')

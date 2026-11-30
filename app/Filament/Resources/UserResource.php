@@ -27,13 +27,13 @@ class UserResource extends Resource
 
     protected static ?string $model = User::class;
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-users';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
 
-    protected static ?string $navigationLabel = 'Manajemen User';
+    protected static ?string $navigationLabel = 'Manajemen Admin';
 
-    protected static ?string $modelLabel = 'User / Client';
+    protected static ?string $modelLabel = 'Admin';
 
-    protected static ?string $pluralModelLabel = 'Manajemen User & Client';
+    protected static ?string $pluralModelLabel = 'Manajemen Admin';
 
     protected static string|UnitEnum|null $navigationGroup = 'Sales';
 
@@ -47,6 +47,10 @@ class UserResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->where(function (Builder $query) {
+                $query->where('role', 'admin')
+                    ->orWhereNotNull('role_id');
+            })
             ->withCount('orders')
             ->with(['orders.items', 'addresses', 'assignedRole']);
     }
@@ -57,7 +61,7 @@ class UserResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Nama Customer')
+                    ->label('Nama Admin')
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
@@ -180,10 +184,9 @@ class UserResource extends Resource
                     Forms\Components\Select::make('role')
                         ->label('Role')
                         ->options([
-                            'buyer' => 'Customer / Buyer',
                             'admin' => 'Admin',
                         ])
-                        ->default('buyer')
+                        ->default('admin')
                         ->required(),
 
                     Forms\Components\Select::make('role_id')

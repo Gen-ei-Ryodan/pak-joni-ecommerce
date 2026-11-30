@@ -41,7 +41,11 @@ class PermissionRegistry
                     'actions' => ['view_any', 'view', 'update', 'delete', 'approve'],
                 ],
                 'users' => [
-                    'label' => 'Manajemen User',
+                    'label' => 'Manajemen Admin',
+                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                ],
+                'customers' => [
+                    'label' => 'List Customer',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
             ],
