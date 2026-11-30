@@ -72,7 +72,9 @@ class RoleResource extends Resource
                 ->schema($moduleFields);
         }
 
-        return $schema->components([
+        return $schema
+            ->columns(1)
+            ->components([
             Section::make('Informasi Role')
                 ->columns(2)
                 ->schema([

@@ -37,17 +37,17 @@ class PermissionRegistry
                     'actions' => ['view_any', 'view', 'update', 'delete', 'export'],
                 ],
                 'credit_applications' => [
-                    'label' => 'Credit Applications',
+                    'label' => 'Kredit Motor',
                     'actions' => ['view_any', 'view', 'update', 'delete', 'approve'],
                 ],
                 'users' => [
-                    'label' => 'Users',
+                    'label' => 'Manajemen User',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
             ],
             'Catalog' => [
                 'items' => [
-                    'label' => 'Items / Motors',
+                    'label' => 'Item',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'brands' => [
@@ -55,15 +55,15 @@ class PermissionRegistry
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'part_catalogs' => [
-                    'label' => 'Part Catalogs',
+                    'label' => 'Katalog Parts (PDF)',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'price_lists' => [
-                    'label' => 'Price Lists',
+                    'label' => 'Daftar Harga (PDF)',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'vouchers' => [
-                    'label' => 'Vouchers',
+                    'label' => 'Voucher',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
             ],
@@ -73,13 +73,13 @@ class PermissionRegistry
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'part_categories' => [
-                    'label' => 'Part Categories',
+                    'label' => 'Kategori Parts',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
             ],
             'KATEGORI' => [
                 'categories' => [
-                    'label' => 'Categories',
+                    'label' => 'Kategori',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'category_types' => [
@@ -89,25 +89,25 @@ class PermissionRegistry
             ],
             'Banners' => [
                 'banners' => [
-                    'label' => 'Banners',
+                    'label' => 'Hero',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'promo_banners' => [
-                    'label' => 'Promo Banners',
+                    'label' => 'Promo',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'launching_banners' => [
-                    'label' => 'Launching Banners',
+                    'label' => 'Launching Produk',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'activity_banners' => [
-                    'label' => 'Activity Banners',
+                    'label' => 'Kegiatan',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
             ],
             'Homepage' => [
                 'why_choose_us' => [
-                    'label' => 'Why Choose Us',
+                    'label' => 'Mengapa Memilih',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
             ],
@@ -121,11 +121,11 @@ class PermissionRegistry
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'careers' => [
-                    'label' => 'Careers',
+                    'label' => 'Karir',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'csr_articles' => [
-                    'label' => 'CSR Articles',
+                    'label' => 'CSR',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'dealers' => [
@@ -137,15 +137,15 @@ class PermissionRegistry
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'internal_activities' => [
-                    'label' => 'Internal Activities',
+                    'label' => 'Keg. Internal',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'showroom_galleries' => [
-                    'label' => 'Showroom Galleries',
+                    'label' => 'Showroom',
                     'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
                 ],
                 'about_us' => [
-                    'label' => 'About Us Page',
+                    'label' => 'Tentang Kami',
                     'actions' => ['view_any', 'manage'],
                 ],
             ],
@@ -157,7 +157,7 @@ class PermissionRegistry
             ],
             'Laporan' => [
                 'reports' => [
-                    'label' => 'Reports',
+                    'label' => 'Laporan',
                     'actions' => ['view_any', 'export'],
                 ],
             ],
