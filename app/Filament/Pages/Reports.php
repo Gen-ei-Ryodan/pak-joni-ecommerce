@@ -6,8 +6,11 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\HasModulePermissions;
 use App\Models\CreditApplication;
 use App\Models\Item;
+use App\Models\ItemColor;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Part;
+use App\Models\PartVariant;
 use App\Models\User;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
@@ -120,9 +123,9 @@ class Reports extends Page
         $partSold = 0;
         foreach ($successOrders as $o) {
             foreach ($o->items as $it) {
-                if ($it->purchasable_type === Item::class) {
+                if ($it->itemable_type === ItemColor::class) {
                     $motorSold += (int) $it->quantity;
-                } else {
+                } elseif (in_array($it->itemable_type, [PartVariant::class, Part::class], true) || $it->part_id || $it->part_variant_id) {
                     $partSold += (int) $it->quantity;
                 }
             }
@@ -155,12 +158,12 @@ class Reports extends Page
 
         $rows = $query->select(
             'order_items.name',
-            'order_items.purchasable_type',
-            'order_items.purchasable_id',
+            'order_items.itemable_type',
+            'order_items.itemable_id',
             DB::raw('SUM(order_items.quantity) as total_qty'),
             DB::raw('SUM(order_items.line_total) as total_value')
         )
-            ->groupBy('order_items.name', 'order_items.purchasable_type', 'order_items.purchasable_id')
+            ->groupBy('order_items.name', 'order_items.itemable_type', 'order_items.itemable_id')
             ->orderByDesc($this->sortBy === 'value_desc' ? 'total_value' : 'total_qty')
             ->get();
 
@@ -171,7 +174,11 @@ class Reports extends Page
     {
         $query = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->where('order_items.purchasable_type', Item::class);
+            ->join('item_colors', 'order_items.itemable_id', '=', 'item_colors.id')
+            ->join('items', 'item_colors.item_id', '=', 'items.id')
+            ->join('category_types', 'items.category_type_id', '=', 'category_types.id')
+            ->where('order_items.itemable_type', ItemColor::class)
+            ->where('category_types.slug', 'motor');
 
         $this->applyDateFilter($query, 'orders.created_at');
 
@@ -200,7 +207,11 @@ class Reports extends Page
     {
         $query = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->where('order_items.purchasable_type', '!=', Item::class);
+            ->where(function ($query) {
+                $query->whereIn('order_items.itemable_type', [PartVariant::class, Part::class])
+                    ->orWhereNotNull('order_items.part_id')
+                    ->orWhereNotNull('order_items.part_variant_id');
+            });
 
         $this->applyDateFilter($query, 'orders.created_at');
 

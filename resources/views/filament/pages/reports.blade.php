@@ -47,7 +47,19 @@
         @media(max-width:1200px){.reports-page__filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.reports-page__summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
         @media(max-width:700px){.reports-page__stack{gap:16px}.reports-page__filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reports-page__summary{grid-template-columns:repeat(2,minmax(0,1fr))}.reports-page__filters{padding:14px}.reports-page__actions{grid-column:1/-1}.reports-page__button{flex:1}.reports-page__table th,.reports-page__table td{padding:11px 12px}}
         @media(max-width:420px){.reports-page__filter-grid{grid-template-columns:1fr}.reports-page__actions{grid-column:auto}.reports-page__summary{gap:9px}.reports-page__metric{padding:14px 12px}}
-        @media print{.reports-page__tabs,.reports-page__filters{display:none!important}.reports-page__panel,.reports-page__metric{box-shadow:none}.reports-page__table-wrap{overflow:visible}.reports-page__table{font-size:10px}.reports-page__table th,.reports-page__table td{padding:7px}}
+        @media print{
+            @page{size:landscape;margin:12mm}
+            html,body{width:100%!important;background:#fff!important}
+            .fi-sidebar,.fi-topbar,.fi-topbar-ctn,.fi-sidebar-close-overlay,.fi-sidebar-open-overlay{display:none!important}
+            .fi-layout,.fi-main-ctn,.fi-main,.fi-page,.fi-page-header-main-ctn,.fi-page-main,.fi-page-content{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+            .reports-page__tabs,.reports-page__filters{display:none!important}
+            .reports-page__stack{gap:12px}
+            .reports-page__panel,.reports-page__metric{box-shadow:none;break-inside:avoid}
+            .reports-page__table-panel{overflow:visible}
+            .reports-page__table-wrap{overflow:visible}
+            .reports-page__table{font-size:10px;white-space:normal}
+            .reports-page__table th,.reports-page__table td{padding:7px}
+        }
     </style>
 
     @php($data = $this->getReportData())
