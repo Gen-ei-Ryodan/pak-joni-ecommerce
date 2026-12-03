@@ -73,7 +73,26 @@ class User extends Authenticatable implements FilamentUser
 
         $permissions = $this->assignedRole?->permissions ?? [];
 
-        return in_array($permission, $permissions, true);
+        if (in_array($permission, $permissions, true)) {
+            return true;
+        }
+
+        // Akses baca (view_any / view) otomatis diberikan bila role punya
+        // minimal satu aksi lain pada modul tersebut, karena daftar aksi di
+        // PermissionRegistry tidak lagi mencantumkan aksi view.
+        [$module, $action] = explode('.', $permission, 2) + [null, null];
+
+        if ($module === null || ! in_array($action, ['view_any', 'view'], true)) {
+            return false;
+        }
+
+        foreach ($permissions as $granted) {
+            if (str_starts_with($granted, $module . '.')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function isAdmin(): bool

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\SalesOrderMail;
 use App\Models\Address;
 use App\Models\Cart;
+use App\Models\Item;
 use App\Models\ItemColor;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -281,7 +282,7 @@ class CheckoutController extends Controller
             $fullTotal = $subtotal - $voucherDiscount;
 
             $hasVehicle = $this->hasVehicleItems($cart);
-            $isCashMotor = $hasVehicle; // Cash scheme: DP Rp 500.000 for motor/ATV
+            $isCashMotor = $hasVehicle; // Cash scheme: DP berdasarkan CC motor/ATV
 
             if ($isCashMotor) {
                 $dpAmount = $this->getVehicleDpAmount($cart);
@@ -343,12 +344,13 @@ class CheckoutController extends Controller
         $fullTotal = $subtotal + $shippingCost - $voucherDiscount;
 
         $hasVehicle = $this->hasVehicleItems($cart);
-        $isCashMotor = $hasVehicle; // Cash scheme: DP Rp 500.000 for motor/ATV
+        $isCashMotor = $hasVehicle; // Cash scheme: DP berdasarkan CC motor/ATV
 
         if ($isCashMotor) {
-            $dpAmount = 500000;
-            $remainingAmount = max(0, $fullTotal - 500000);
-            $total = 500000;
+            $dpAmount = $this->getVehicleDpAmount($cart);
+            $fullTotal = Order::roundToNearestThousand($fullTotal);
+            $remainingAmount = max(0, $fullTotal - $dpAmount);
+            $total = $dpAmount;
             $hasIndent = false;
         } else {
             $hasIndent = $this->hasIndentItems($cart);
@@ -810,8 +812,12 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
     {
         $maxDp = 500000;
         foreach ($cart->items as $it) {
-            if ($it->purchasable_type === \App\Models\Item::class && $it->purchasable) {
-                $dp = $it->purchasable->getMotorDpAmount();
+            if ($it->itemable_type !== ItemColor::class) {
+                continue;
+            }
+            $item = $it->itemable?->item;
+            if ($item instanceof Item) {
+                $dp = $item->getMotorDpAmount();
                 if ($dp > $maxDp) {
                     $maxDp = $dp;
                 }

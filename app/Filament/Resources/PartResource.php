@@ -38,7 +38,7 @@ class PartResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
-    protected static ?string $navigationLabel = 'Parts';
+    protected static ?string $navigationLabel = 'Sparepart';
 
     protected static string|UnitEnum|null $navigationGroup = 'Parts';
 
@@ -59,7 +59,7 @@ class PartResource extends Resource
 
         foreach ($types as $type) {
             $items[] = NavigationItem::make('parts-' . $type->id)
-                ->label('Parts ' . $type->name)
+                ->label('Sparepart ' . $type->name)
                 ->group($type->name)
                 ->icon('heroicon-o-cog-6-tooth')
                 ->sort(20)

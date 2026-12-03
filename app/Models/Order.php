@@ -22,6 +22,10 @@ use Illuminate\Support\Carbon;
     'purchase_type',
     'needs_tax_invoice',
     'ktp_image_path',
+    'transfer_proof_path',
+    'transfer_proof_at',
+    'transfer_verified_at',
+    'transfer_verified_by',
     'buyer_phone',
     'payment_provider',
     'payment_reference',
@@ -75,7 +79,9 @@ class Order extends Model
 
     protected $fillable = [
         'user_id', 'order_no', 'status', 'is_admin_verified', 'admin_verified_at', 'admin_verified_by',
-        'payment_status', 'payment_method', 'purchase_type', 'needs_tax_invoice', 'ktp_image_path', 'buyer_phone', 'payment_provider', 'payment_reference', 'paid_at',
+        'payment_status', 'payment_method', 'purchase_type', 'needs_tax_invoice', 'ktp_image_path',
+        'transfer_proof_path', 'transfer_proof_at', 'transfer_verified_at', 'transfer_verified_by',
+        'buyer_phone', 'payment_provider', 'payment_reference', 'paid_at',
         'subtotal', 'shipping_cost', 'shipping_type', 'total',
         'dp_amount', 'remaining_amount', 'is_indent', 'indent_status',
         'address_snapshot', 'shipping_snapshot', 'shipping_courier', 'shipping_receipt',
@@ -106,6 +112,9 @@ class Order extends Model
     {
         return [
             'is_admin_verified' => 'boolean',
+            'transfer_proof_at' => 'datetime',
+            'transfer_verified_at' => 'datetime',
+            'transfer_verified_by' => 'integer',
             'admin_verified_at' => 'datetime',
             'admin_verified_by' => 'integer',
             'subtotal' => 'decimal:2',
@@ -139,6 +148,11 @@ class Order extends Model
     public function adminVerifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'admin_verified_by');
+    }
+
+    public function transferVerifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'transfer_verified_by');
     }
 
     public function vehicleItems()
@@ -267,7 +281,10 @@ class Order extends Model
             'credit_tenor' => $this->credit_tenor,
             'monthly_installment' => $this->monthly_installment !== null ? (float) $this->monthly_installment : null,
             'booking_fee' => $this->booking_fee !== null ? (float) $this->booking_fee : 500000,
-            'checklist_docs' => is_array($this->spk_checklist_docs) ? $this->spk_checklist_docs : ['ktp_suami', 'kartu_keluarga', 'slip_gaji', 'rekening_listrik', 'bukti_pbb'],
+            // Order tunai: default kosong (tidak dicentang). Order kredit: berkas fisik disiapkan untuk leasing.
+            'checklist_docs' => is_array($this->spk_checklist_docs)
+                ? $this->spk_checklist_docs
+                : ($this->isCredit() ? ['ktp_suami', 'kartu_keluarga', 'slip_gaji', 'rekening_listrik', 'bukti_pbb'] : []),
             'spk_notes' => $this->spk_notes ?: '',
             'seller_name' => $this->signatory_name ?: 'Syati',
         ];
@@ -290,6 +307,24 @@ class Order extends Model
     {
         return ($this->payment_status === 'paid' && (float) $this->remaining_amount <= 0)
             || ($this->paid_at !== null && (float) $this->remaining_amount <= 0 && ! in_array($this->payment_status, ['unpaid', 'pending'], true));
+    }
+
+    /** Bukti transfer pelunasan sudah diunggah customer. */
+    public function hasTransferProof(): bool
+    {
+        return ! empty($this->transfer_proof_path);
+    }
+
+    /** Menunggu verifikasi admin atas bukti transfer pelunasan. */
+    public function isAwaitingTransferVerification(): bool
+    {
+        return $this->hasTransferProof() && $this->transfer_verified_at === null;
+    }
+
+    /** Pelunasan sudah diverifikasi admin (lunas). */
+    public function isPelunasanVerified(): bool
+    {
+        return $this->transfer_verified_at !== null;
     }
 
     public function receiptData(?string $type = 'auto'): array

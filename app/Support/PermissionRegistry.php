@@ -9,6 +9,11 @@ class PermissionRegistry
      *
      * @return array<string, string>
      */
+    /**
+     * Action labels for display in UI.
+     *
+     * @return array<string, string>
+     */
     public static function actionLabels(): array
     {
         return [
@@ -20,7 +25,40 @@ class PermissionRegistry
             'export' => 'Export',
             'approve' => 'Approve / Reject',
             'manage' => 'Kelola',
+            'preview' => 'Preview',
+            'print' => 'Cetak',
+            'cancel' => 'Batalkan',
         ];
+    }
+
+    /**
+     * Aksi CRUD standar: create, edit, delete.
+     *
+     * @return array<int, string>
+     */
+    private static function crud(): array
+    {
+        return ['create', 'update', 'delete'];
+    }
+
+    /**
+     * Aksi untuk menu katalog kendaraan: create, kelola stok, edit, delete.
+     *
+     * @return array<int, string>
+     */
+    private static function catalog(): array
+    {
+        return ['create', 'manage', 'update', 'delete'];
+    }
+
+    /**
+     * Aksi untuk menu konten: create, preview, edit, delete.
+     *
+     * @return array<int, string>
+     */
+    private static function content(): array
+    {
+        return ['create', 'preview', 'update', 'delete'];
     }
 
     /**
@@ -34,7 +72,7 @@ class PermissionRegistry
             'Sales' => [
                 'orders' => [
                     'label' => 'Orders',
-                    'actions' => ['view_any', 'view', 'update', 'delete', 'export'],
+                    'actions' => ['export', 'update', 'delete', 'print', 'cancel'],
                 ],
                 'credit_applications' => [
                     'label' => 'Kredit Motor',
@@ -42,141 +80,127 @@ class PermissionRegistry
                 ],
                 'users' => [
                     'label' => 'Manajemen Admin',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => ['create', 'update'],
                 ],
                 'customers' => [
                     'label' => 'List Customer',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => ['create', 'update'],
+                ],
+                'roles' => [
+                    'label' => 'Manajemen Role & Akses',
+                    'actions' => ['create', 'update', 'delete'],
                 ],
             ],
             'Catalog' => [
-                'items' => [
-                    'label' => 'Item',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                'motors' => [
+                    'label' => 'Motor',
+                    'actions' => static::catalog(),
+                ],
+                'atvs' => [
+                    'label' => 'ATV',
+                    'actions' => static::catalog(),
                 ],
                 'brands' => [
                     'label' => 'Brands',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
                 'part_catalogs' => [
                     'label' => 'Katalog Parts (PDF)',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
                 'price_lists' => [
                     'label' => 'Daftar Harga (PDF)',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
                 'vouchers' => [
                     'label' => 'Voucher',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
             ],
-            'Parts' => [
+            'Sparepart' => [
                 'parts' => [
-                    'label' => 'Parts',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'label' => 'Sparepart',
+                    'actions' => static::catalog(),
                 ],
                 'part_categories' => [
-                    'label' => 'Kategori Parts',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'label' => 'Kategori sparepart',
+                    'actions' => static::crud(),
                 ],
             ],
             'KATEGORI' => [
-                'categories' => [
-                    'label' => 'Kategori',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                'kategori_motor' => [
+                    'label' => 'Kategori motor',
+                    'actions' => static::crud(),
+                ],
+                'kategori_atv' => [
+                    'label' => 'Kategori ATV',
+                    'actions' => static::crud(),
                 ],
                 'category_types' => [
                     'label' => 'Category Types',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
             ],
             'Banners' => [
                 'banners' => [
                     'label' => 'Hero',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
                 'promo_banners' => [
                     'label' => 'Promo',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
                 'launching_banners' => [
                     'label' => 'Launching Produk',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
-                ],
-                'activity_banners' => [
-                    'label' => 'Kegiatan',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
             ],
             'Homepage' => [
                 'why_choose_us' => [
                     'label' => 'Mengapa Memilih',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
             ],
             'Content' => [
                 'news' => [
                     'label' => 'News',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::content(),
                 ],
                 'events' => [
                     'label' => 'Events',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::content(),
                 ],
                 'careers' => [
                     'label' => 'Karir',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
-                ],
-                'csr_articles' => [
-                    'label' => 'CSR',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
-                ],
-                'dealers' => [
-                    'label' => 'Dealers',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
-                ],
-                'hero_videos' => [
-                    'label' => 'Hero Videos',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::content(),
                 ],
                 'internal_activities' => [
                     'label' => 'Keg. Internal',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::content(),
+                ],
+                'hero_videos' => [
+                    'label' => 'Hero Videos',
+                    'actions' => static::content(),
                 ],
                 'showroom_galleries' => [
                     'label' => 'Showroom',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'actions' => static::crud(),
                 ],
                 'about_us' => [
                     'label' => 'Tentang Kami',
-                    'actions' => ['view_any', 'manage'],
-                ],
-            ],
-            'Inbox' => [
-                'quotation_requests' => [
-                    'label' => 'Quotation Requests',
-                    'actions' => ['view_any', 'view', 'update', 'delete'],
+                    'actions' => ['view_any'],
                 ],
             ],
             'Laporan' => [
                 'reports' => [
                     'label' => 'Laporan',
-                    'actions' => ['view_any', 'export'],
+                    'actions' => ['view_any'],
                 ],
             ],
             'Settings' => [
                 'store_addresses' => [
-                    'label' => 'Store Addresses',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete', 'manage'],
-                ],
-                'maps_locations' => [
-                    'label' => 'Maps Locations',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete', 'manage'],
-                ],
-                'roles' => [
-                    'label' => 'Roles & Permissions',
-                    'actions' => ['view_any', 'view', 'create', 'update', 'delete'],
+                    'label' => 'Store Address',
+                    'actions' => static::crud(),
                 ],
             ],
         ];

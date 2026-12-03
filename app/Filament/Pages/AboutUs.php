@@ -88,7 +88,7 @@ class AboutUs extends Page implements HasForms
 
     public function save(): void
     {
-        abort_unless(auth()->user()?->hasPermission('about_us.manage'), 403);
+        abort_unless(auth()->user()?->hasPermission('about_us.view_any'), 403);
 
         $data = $this->form->getState();
 

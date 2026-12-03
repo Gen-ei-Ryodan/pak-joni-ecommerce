@@ -3,7 +3,7 @@
 namespace App\Filament\Resources;
 
 
-use App\Filament\Concerns\HasModulePermissions;
+use App\Filament\Concerns\HasTypePermissions;
 use App\Filament\Resources\ItemResource\Pages;
 use App\Models\CategoryType;
 use App\Models\Item;
@@ -23,9 +23,16 @@ use UnitEnum;
 
 class ItemResource extends Resource
 {
-    use HasModulePermissions;
+    use HasTypePermissions;
 
-    protected static string $permissionModule = 'items';
+    protected static function typePermissionMap(): array
+    {
+        return [
+            'motor' => 'motors',
+            'atv' => 'atvs',
+            'sparepart' => 'parts',
+        ];
+    }
 
     protected static ?string $model = Item::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cube';
@@ -55,6 +62,10 @@ class ItemResource extends Resource
             ->get();
 
         foreach ($types as $type) {
+            if (! static::canType('view_any', $type->id)) {
+                continue;
+            }
+
             $items[] = NavigationItem::make('catalog-' . $type->id)
                 ->label($type->name)
                 ->group(static::getNavigationGroup())
@@ -126,6 +137,7 @@ class ItemResource extends Resource
                     ->label('Kelola Stok')
                     ->icon('heroicon-o-archive-box')
                     ->color('primary')
+                    ->visible(fn (Item $record): bool => static::canType('manage', $record->category_type_id ?? null))
                     ->modalHeading(fn (Item $record) => 'Kelola Stok: ' . $record->name)
                     ->modalDescription('Ubah kuantitas stok varian langsung dan catat riwayat mutasi.')
                     ->modalSubmitActionLabel('Simpan Perubahan Stok')

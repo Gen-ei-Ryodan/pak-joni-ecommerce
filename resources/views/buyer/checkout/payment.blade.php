@@ -144,7 +144,7 @@
                                     <div style="font-weight:600;">Tunai / QRIS</div>
                                     @if(!empty($hasVehicle))
                                         <div style="font-size:12px;margin-top:2px;color:#1e40af;font-weight:500;">
-                                            Skema Cash Motor & ATV: Pembayaran 2 tahap (DP Rp 500.000 sekarang, pelunasan sisa saat unit siap).
+                                            Skema Cash Motor & ATV: Pembayaran 2 tahap (DP Rp {{ number_format((float) $dpAmount, 0, ',', '.') }} sekarang, pelunasan sisa saat unit siap).
                                         </div>
                                     @else
                                         <div class="muted" style="font-size:12px;margin-top:2px;">Bayar penuh sekarang melalui QRIS.</div>
@@ -219,14 +219,14 @@
                                 </div>
                                 <div style="display:flex;justify-content:space-between;margin-bottom:4px;color:#059669;font-weight:600;">
                                     <span>Tahap 1 (DP dibayar sekarang):</span>
-                                    <span style="font-family:var(--mono);">Rp 500.000</span>
+                                    <span style="font-family:var(--mono);">Rp {{ number_format((float) $dpAmount, 0, ',', '.') }}</span>
                                 </div>
                                 <div style="display:flex;justify-content:space-between;color:#d97706;font-weight:600;">
                                     <span>Tahap 2 (Pelunasan saat unit siap):</span>
                                     <span style="font-family:var(--mono);">Rp {{ number_format((float) $remainingAmount, 0, ',', '.') }}</span>
                                 </div>
                                 <div style="margin-top:6px;font-size:11px;color:#475569;border-top:1px dashed #cbd5e1;padding-top:6px;">
-                                    * Setelah pembayaran DP Rp500.000 sukses, sistem otomatis menerbitkan SPK & Kwitansi DP. Faktur Pembelian dan Kwitansi Pelunasan diterbitkan setelah pelunasan berhasil.
+                                    * Setelah pembayaran DP Rp{{ number_format((float) $dpAmount, 0, ',', '.') }} sukses, sistem otomatis menerbitkan SPK &amp; Kwitansi DP. Faktur Pembelian dan Kwitansi Pelunasan diterbitkan setelah pelunasan berhasil.
                                 </div>
                             </div>
                         @elseif($hasIndent)

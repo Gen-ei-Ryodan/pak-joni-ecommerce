@@ -260,14 +260,15 @@ class NewOrderAndStockRevisionTest extends TestCase
         $pageResponse->assertOk();
         $pageResponse->assertSee('sedang dalam proses verifikasi');
 
-        // Direct PDF downloads forbidden (403)
+        // Faktur masih menunggu verifikasi admin
         $this->actingAs($buyer)
             ->get(route('buyer.orders.motor-invoice', ['order' => $order->order_no]))
             ->assertForbidden();
 
-        $this->actingAs($buyer)
-            ->get(route('buyer.orders.spk', ['order' => $order->order_no]))
-            ->assertForbidden();
+        // SPK tunai terbit setelah pembayaran, tanpa menunggu verifikasi admin
+        $spkResponse = $this->actingAs($buyer)
+            ->get(route('buyer.orders.spk', ['order' => $order->order_no]));
+        $this->assertFalse($spkResponse->isForbidden(), 'SPK tunai tidak boleh diblokir setelah lunas.');
     }
 
     public function test_motor_pdp_allows_indent_order_when_stock_is_zero(): void
@@ -279,7 +280,10 @@ class NewOrderAndStockRevisionTest extends TestCase
             'slug' => $motor->slug,
         ]));
         $response->assertOk();
-        $response->assertSee('Pesan Indent (DP 50%)');
+        $this->assertMatchesRegularExpression(
+            '/<button[^>]*id="addToCartBtn"[^>]*>\s*Indent\s*<\/button>/',
+            (string) $response->getContent()
+        );
         $this->assertStringNotContainsString('disabled class="w-full inline-flex justify-center', (string) $response->getContent());
     }
 }

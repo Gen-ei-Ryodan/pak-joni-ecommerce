@@ -3,7 +3,7 @@
 namespace App\Filament\Resources;
 
 
-use App\Filament\Concerns\HasModulePermissions;
+use App\Filament\Concerns\HasTypePermissions;
 use App\Filament\Resources\CategoryResource\Pages;
 use App\Models\Category;
 use App\Models\CategoryType;
@@ -20,9 +20,16 @@ use UnitEnum;
 
 class CategoryResource extends Resource
 {
-    use HasModulePermissions;
+    use HasTypePermissions;
 
-    protected static string $permissionModule = 'categories';
+    protected static function typePermissionMap(): array
+    {
+        return [
+            'motor' => 'kategori_motor',
+            'atv' => 'kategori_atv',
+            'sparepart' => 'part_categories',
+        ];
+    }
 
     protected static ?string $model = Category::class;
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-tag';
@@ -35,6 +42,10 @@ class CategoryResource extends Resource
         $types = CategoryType::query()->where('is_active', true)->orderBy('sort_order')->get();
 
         foreach ($types as $type) {
+            if (! static::canType('view_any', $type->id)) {
+                continue;
+            }
+
             $items[] = NavigationItem::make('Kategori ' . $type->name)
                 ->group(static::getNavigationGroup())
                 ->icon('heroicon-o-tag')

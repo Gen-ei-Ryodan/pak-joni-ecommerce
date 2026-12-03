@@ -37,6 +37,7 @@ class ViewOrder extends ViewRecord
                         ->success()
                         ->send();
                 }),
+            OrderResource::verifyPelunasanAction(),
             Actions\Action::make('print_motor_invoice')
                 ->label('Cetak Faktur Motor')
                 ->icon('heroicon-o-document-arrow-down')

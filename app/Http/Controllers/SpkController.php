@@ -18,12 +18,15 @@ class SpkController extends Controller
         $isAdmin = (bool) $user?->isAdmin();
 
         abort_unless($isAdmin || ($user && $order->user_id === $user->id), 403);
-        abort_unless($isAdmin || (bool) $order->is_admin_verified, 403, 'Dokumen belum diverifikasi oleh admin dealer.');
 
-        // Untuk order cash motor: SPK dapat diunduh setelah DP berhasil dibayar
-        if (! $isAdmin && $order->isCashVehicle()) {
-            $canDownloadSpk = $order->isDpPaid() || $order->isFullyPaid() || $order->paid_at !== null;
-            abort_unless($canDownloadSpk, 403, 'SPK hanya dapat diunduh setelah pembayaran DP berhasil.');
+        if (! $isAdmin) {
+            // Order cash motor: SPK langsung terbit/aktif setelah pembayaran DP berhasil.
+            if ($order->isCashVehicle()) {
+                $canDownloadSpk = $order->isDpPaid() || $order->isFullyPaid() || $order->paid_at !== null;
+                abort_unless($canDownloadSpk, 403, 'SPK hanya dapat diunduh setelah pembayaran DP berhasil.');
+            } else {
+                abort_unless((bool) $order->is_admin_verified, 403, 'Dokumen belum diverifikasi oleh admin dealer.');
+            }
         }
 
         $order->load(['items', 'user']);

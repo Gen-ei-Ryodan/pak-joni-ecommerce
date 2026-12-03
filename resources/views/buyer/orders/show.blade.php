@@ -59,20 +59,74 @@
     @endif
 
     @if($order->isCashVehicle() && $order->isDpPaid() && (float) $order->remaining_amount > 0)
+        @php($rpRemaining = number_format((float) $order->remaining_amount, 0, ',', '.'))
+        @php($rpDp = number_format((float) $order->dp_amount, 0, ',', '.'))
         <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div>
-                <div style="font-weight:700;font-size:14px;color:#b45309;">Pembayaran Tahap 1 (DP Rp 500.000) Berhasil ✓</div>
+                <div style="font-weight:700;font-size:14px;color:#b45309;">Pembayaran Tahap 1 (DP Rp {{ $rpDp }}) Berhasil ✓</div>
                 <div class="muted" style="font-size:12.5px;margin-top:2px;">
-                    SPK & Kwitansi DP siap dicetak. Sisa tagihan pelunasan: <strong>Rp {{ number_format((float) $order->remaining_amount, 0, ',', '.') }}</strong>.
+                    SPK & Kwitansi DP siap dicetak. Sisa tagihan pelunasan: <strong>Rp {{ $rpRemaining }}</strong>.
                 </div>
             </div>
-            <form method="post" action="{{ route('buyer.orders.payRemaining', $order->order_no) }}">
-                @csrf
-                <button type="submit" class="btn btn-primary" onclick="return confirm('Lanjutkan pelunasan sebesar Rp {{ number_format((float) $order->remaining_amount, 0, ',', '.') }}?')">
-                    Bayar Pelunasan (Rp {{ number_format((float) $order->remaining_amount, 0, ',', '.') }})
+            @if($order->hasTransferProof())
+                <span style="flex-shrink:0;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:8px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:#2563eb;font-size:13px;font-weight:600;">
+                    Bukti Transfer Terunggah — Menunggu Verifikasi Admin
+                </span>
+            @else
+                <button type="button" class="btn btn-primary" id="btn-pelunasan" style="flex-shrink:0;">
+                    Bayar Pelunasan (Rp {{ $rpRemaining }})
                 </button>
-            </form>
+            @endif
         </div>
+
+        @if($errors->any())
+            <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#dc2626;">
+                @foreach($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        @unless($order->hasTransferProof())
+            <div id="pelunasan-panel" style="display:none;background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.3);border-radius:10px;padding:16px 18px;margin-bottom:16px;">
+                <div style="font-weight:700;font-size:14px;color:#1d4ed8;">Pembayaran Pelunasan (Transfer Bank)</div>
+                <div class="muted" style="font-size:13px;margin-top:6px;">Silahkan melakukan pembayaran ke nomor rekening berikut:</div>
+                <div style="margin-top:8px;padding:10px 14px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-weight:700;font-size:14px;letter-spacing:0.2px;color:#0f172a;">
+                    Bank BCA 2141703333 a.n. CV. JOWIMAR MANDIRI MAKMUR
+                </div>
+                <div style="margin-top:8px;font-size:13px;color:#334155;">
+                    Nominal kekurangan (pelunasan): <strong style="color:#b45309;font-size:15px;">Rp {{ $rpRemaining }}</strong>
+                </div>
+                <form method="post" action="{{ route('buyer.orders.payRemaining', $order->order_no) }}" enctype="multipart/form-data" style="margin-top:14px;display:grid;gap:10px;max-width:520px;">
+                    @csrf
+                    <div>
+                        <label for="transfer_proof" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Upload Bukti Transfer</label>
+                        <input type="file" id="transfer_proof" name="transfer_proof" accept="image/png,image/jpeg" required style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;">
+                        <div class="muted" style="font-size:11.5px;margin-top:4px;">Format file: JPG, PNG, atau JPEG (maks. 5MB). Pastikan nominal dan nomor rekening terlihat jelas.</div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="submit" class="btn btn-primary">Kirim Bukti Transfer</button>
+                        <button type="button" class="btn" id="btn-pelunasan-batal">Batal</button>
+                    </div>
+                </form>
+            </div>
+            <script>
+                (function () {
+                    var panel = document.getElementById('pelunasan-panel');
+                    var openBtn = document.getElementById('btn-pelunasan');
+                    var closeBtn = document.getElementById('btn-pelunasan-batal');
+                    if (!panel) return;
+                    if (openBtn) openBtn.addEventListener('click', function () {
+                        panel.style.display = 'block';
+                        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    });
+                    if (closeBtn) closeBtn.addEventListener('click', function () { panel.style.display = 'none'; });
+                    @if($errors->any())
+                    panel.style.display = 'block';
+                    @endif
+                })();
+            </script>
+        @endunless
     @endif
 
     @if(! $order->is_admin_verified)
@@ -130,13 +184,13 @@
                                 </a>
                             @endif
 
-                            {{-- SPK: Aktif setelah DP dibayar dan diverifikasi admin --}}
-                            @if($order->is_admin_verified)
+                            {{-- SPK: Terbit & aktif segera setelah pembayaran DP berhasil --}}
+                            @if($order->isDpPaid() || $order->isFullyPaid() || $order->paid_at)
                                 <a class="btn btn-outline" href="{{ route('buyer.orders.spk', $order->order_no) }}" target="_blank" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;">
                                     Cetak SPK
                                 </a>
                             @else
-                                <button class="btn btn-outline" type="button" disabled style="opacity:0.5;cursor:not-allowed;flex-shrink:0;" title="SPK sedang diverifikasi oleh admin dealer">
+                                <button class="btn btn-outline" type="button" disabled style="opacity:0.5;cursor:not-allowed;flex-shrink:0;" title="SPK terbit setelah pembayaran DP berhasil">
                                     Cetak SPK
                                 </button>
                             @endif

@@ -251,6 +251,14 @@
             </footer>
         </div>
 
+        {{-- Floating PWA Install & Notification Bar --}}
+        <div id="pwa-install-banner" style="display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; background: #1f2937; color: #fff; padding: 12px 20px; border-radius: 9999px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); align-items: center; gap: 12px; font-size: 14px; max-width: 90vw;">
+            <img src="/images/pwa-icon-192.png" alt="Logo" style="width: 28px; height: 28px; border-radius: 6px;">
+            <span>Pasang aplikasi <strong>Jomoto</strong> di layar utama Anda!</span>
+            <button onclick="triggerPwaInstall()" style="background: #b91c1c; color: #fff; border: none; padding: 6px 14px; border-radius: 9999px; font-weight: 600; cursor: pointer;">Install</button>
+            <button onclick="dismissPwaInstall()" style="background: transparent; color: #9ca3af; border: none; font-size: 18px; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
         <script src="{{ asset('assets/js/app.js') }}" defer></script>
         <script>
         // Lenis smooth scroll — disable on mobile for better native feel
@@ -361,6 +369,62 @@
                 }
             });
         });
+
+        // PWA Install Prompt Banner
+        var deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', function(e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            var installBanner = document.getElementById('pwa-install-banner');
+            if (installBanner && !localStorage.getItem('pwa-dismissed')) {
+                installBanner.style.display = 'flex';
+            }
+        });
+
+        function triggerPwaInstall() {
+            var installBanner = document.getElementById('pwa-install-banner');
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(function(choiceResult) {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User installed the PWA');
+                    }
+                    deferredPrompt = null;
+                    if (installBanner) installBanner.style.display = 'none';
+                });
+            }
+        }
+
+        function dismissPwaInstall() {
+            var installBanner = document.getElementById('pwa-install-banner');
+            if (installBanner) installBanner.style.display = 'none';
+            localStorage.setItem('pwa-dismissed', '1');
+        }
+
+        // Push Notification Helper
+        function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                alert('Browser ini tidak mendukung notifikasi web.');
+                return;
+            }
+            Notification.requestPermission().then(function(permission) {
+                if (permission === 'granted') {
+                    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                        navigator.serviceWorker.ready.then(function(reg) {
+                            reg.showNotification('Jomoto Center', {
+                                body: 'Notifikasi berhasil diaktifkan!',
+                                icon: '/images/pwa-icon-192.png'
+                            });
+                        });
+                    } else {
+                        new Notification('Jomoto Center', {
+                            body: 'Notifikasi berhasil diaktifkan!',
+                            icon: '/images/pwa-icon-192.png'
+                        });
+                    }
+                }
+            });
+        }
         </script>
         @stack('scripts')
     </body>

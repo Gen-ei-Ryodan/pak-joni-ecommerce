@@ -8,7 +8,6 @@ use App\Services\CreditService;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class OrderController extends Controller
@@ -101,6 +100,10 @@ class OrderController extends Controller
         return redirect()->route('buyer.orders.show', $order)->with('status', 'Pesanan telah dikonfirmasi diterima.');
     }
 
+    /**
+     * Unggah bukti transfer pelunasan (manual transfer, menggantikan QRIS pelunasan).
+     * Order menjadi lunas setelah admin memverifikasi bukti tersebut.
+     */
     public function payRemaining(Request $request, Order $order)
     {
         if ($order->user_id != $request->user()->id) {
@@ -111,29 +114,29 @@ class OrderController extends Controller
             return back()->withErrors(['payment' => 'Pesanan ini sudah lunas.']);
         }
 
-        // Process full payment for the remaining amount
-        DB::transaction(function () use ($order) {
-            $totalCost = (float) $order->subtotal + (float) $order->shipping_cost - (float) ($order->discount_amount ?? 0);
+        if (! $order->isCashVehicle() || ! $order->isDpPaid()) {
+            return back()->withErrors(['payment' => 'Pelunasan hanya dapat diunggah setelah pembayaran DP berhasil.']);
+        }
 
-            $this->orderService->markAsPaid($order, [
-                'total' => $totalCost,
-                'remaining_amount' => 0,
-                'payment_status' => 'paid',
-                'status' => 'paid',
-                'indent_status' => $order->is_indent ? 'paid_full' : null,
-            ]);
+        $validated = $request->validate([
+            'transfer_proof' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+        ], [
+            'transfer_proof.required' => 'Bukti transfer wajib diunggah.',
+            'transfer_proof.image' => 'Bukti transfer berupa gambar (JPG/PNG).',
+        ]);
 
-            // Update payment record
-            if ($payment = $order->payment) {
-                $payment->update([
-                    'amount' => $totalCost,
-                    'status' => 'success',
-                    'paid_at' => now(),
-                ]);
-            }
-        });
+        $path = $request->file('transfer_proof')->store('orders/transfer-proofs', 'public');
 
-        return redirect()->route('buyer.orders.show', $order)->with('status', 'Pelunasan berhasil! Faktur Pembelian Sepeda Motor & Kwitansi Pelunasan kini dapat dicetak.');
+        $order->update([
+            'transfer_proof_path' => $path,
+            'transfer_proof_at' => now(),
+            'transfer_verified_at' => null,
+            'transfer_verified_by' => null,
+        ]);
+
+        return redirect()
+            ->route('buyer.orders.show', $order)
+            ->with('status', 'Bukti transfer berhasil diunggah. Pelunasan akan diverifikasi oleh admin dealer.');
     }
 
     private function buildTimeline(Order $order): array

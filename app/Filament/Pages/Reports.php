@@ -291,7 +291,7 @@ class Reports extends Page
 
     public function exportCsv(): StreamedResponse
     {
-        abort_unless(auth()->user()?->hasPermission('reports.export'), 403);
+        abort_unless(auth()->user()?->hasPermission('reports.view_any'), 403);
 
         $filename = 'laporan-' . $this->activeTab . '-' . now()->format('Ymd_His') . '.csv';
         $data = $this->getReportData();

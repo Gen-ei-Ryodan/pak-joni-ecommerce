@@ -102,6 +102,7 @@ class RoleResource extends Resource
 
                     Forms\Components\Toggle::make('is_super_admin')
                         ->label('Super Admin (Akses Penuh ke Semua Fitur)')
+                        ->hidden(fn (): bool => ! (auth()->user()?->isSuperAdmin() ?? false))
                         ->live()
                         ->default(false)
                         ->columnSpanFull(),

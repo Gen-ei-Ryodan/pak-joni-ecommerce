@@ -49,6 +49,49 @@ class OrderResource extends Resource
         return parent::getEloquentQuery()->with(['creditApplication', 'adminVerifier']);
     }
 
+    /**
+     * Aksi verifikasi/konfirmasi pelunasan transfer manual oleh admin.
+     */
+    public static function verifyPelunasanAction(): Actions\Action
+    {
+        return Actions\Action::make('verify_pelunasan')
+            ->label('Verifikasi Pelunasan')
+            ->icon('heroicon-o-banknotes')
+            ->color('success')
+            ->visible(fn (Order $record) => (auth()->user()?->hasPermission('orders.update') ?? false)
+                && $record->hasTransferProof()
+                && ! $record->isPelunasanVerified()
+                && (float) $record->remaining_amount > 0)
+            ->requiresConfirmation()
+            ->modalHeading('Konfirmasi Pelunasan Transfer')
+            ->modalDescription('Pastikan bukti transfer sesuai dengan nominal kekurangan. Order akan ditandai lunas.')
+            ->modalSubmitActionLabel('Konfirmasi Lunas')
+            ->action(function (Order $record) {
+                $data = [
+                    'remaining_amount' => 0,
+                    'payment_status' => 'paid',
+                    'paid_at' => $record->paid_at ?? now(),
+                    'indent_status' => $record->is_indent ? 'paid_full' : $record->indent_status,
+                    'transfer_verified_at' => now(),
+                    'transfer_verified_by' => auth()->id(),
+                ];
+
+                if ($record->status === 'unpaid') {
+                    app(OrderService::class)->markAsPaid($record, $data);
+                } else {
+                    $record->update($data);
+                }
+
+                $record->payment()->update(['status' => 'success']);
+
+                Notification::make()
+                    ->title('Pelunasan Dikonfirmasi')
+                    ->body("Order {$record->order_no} dinyatakan lunas.")
+                    ->success()
+                    ->send();
+            });
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -159,6 +202,13 @@ class OrderResource extends Resource
                     ->formatStateUsing(fn (?string $state): string => $state ? Order::indentStatusLabelStatic($state) : '-')
                     ->visible(fn ($record) => $record?->is_indent ?? false),
 
+                Tables\Columns\TextColumn::make('transfer_verified_at')
+                    ->label('Pelunasan')
+                    ->state(fn (?Order $record): string => $record?->isPelunasanVerified() ? 'Terverifikasi' : 'Menunggu Verifikasi')
+                    ->badge()
+                    ->color(fn (?Order $record): string => $record?->isPelunasanVerified() ? 'success' : 'warning')
+                    ->visible(fn (?Order $record): bool => $record?->hasTransferProof() ?? false),
+
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Date')
                     ->dateTime('d M Y H:i')
@@ -211,6 +261,7 @@ class OrderResource extends Resource
             ->actions([
                 Actions\EditAction::make()
                     ->label('Edit'),
+                self::verifyPelunasanAction(),
                 Actions\DeleteAction::make()
                     ->label('Delete'),
                 Actions\ActionGroup::make([
@@ -242,7 +293,8 @@ class OrderResource extends Resource
                     ->label('Cetak')
                     ->icon('heroicon-o-printer')
                     ->color('info')
-                    ->button(),
+                    ->button()
+                    ->visible(fn (): bool => auth()->user()?->hasPermission('orders.print') ?? false),
                 Actions\Action::make('process_stage')
                     ->label(fn (Order $record) => match ($record->status) {
                         'paid' => 'Proses Pesanan',
@@ -268,7 +320,8 @@ class OrderResource extends Resource
                     ->label('Cancel')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn (Order $record) => in_array($record->status, ['unpaid', 'paid', 'processing'], true))
+                    ->visible(fn (Order $record) => (auth()->user()?->hasPermission('orders.cancel') ?? false)
+                        && in_array($record->status, ['unpaid', 'paid', 'processing'], true))
                     ->requiresConfirmation()
                     ->action(function (Order $record) {
                         app(OrderService::class)->cancelOrder($record);
@@ -432,7 +485,8 @@ class OrderResource extends Resource
                         ])
                         ->columns(4)
                         ->columnSpanFull()
-                        ->default(fn (?Order $record) => $record?->spk_checklist_docs ?? ['ktp_suami', 'kartu_keluarga', 'slip_gaji', 'rekening_listrik', 'bukti_pbb']),
+                        ->default(fn (?Order $record) => $record?->spk_checklist_docs
+                            ?? ($record?->isCredit() ? ['ktp_suami', 'kartu_keluarga', 'slip_gaji', 'rekening_listrik', 'bukti_pbb'] : [])),
 
                     Forms\Components\Textarea::make('spk_notes')
                         ->label('Catatan SPK')
@@ -594,6 +648,36 @@ class OrderResource extends Resource
                             ]),
                     ])
                     ->visible(fn ($record) => $record?->isCredit() ?? false),
+
+                Section::make('Bukti Transfer Pelunasan')
+                    ->description('Bukti transfer manual yang diunggah customer untuk pelunasan (menggantikan QRIS pelunasan).')
+                    ->schema([
+                        Grid::make(3)
+                            ->schema([
+                                Infolists\Components\ImageEntry::make('transfer_proof_path')
+                                    ->label('Bukti Transfer')
+                                    ->disk('public')
+                                    ->limit(30),
+                                Infolists\Components\TextEntry::make('transfer_proof_at')
+                                    ->label('Diunggah Pada')
+                                    ->dateTime('d M Y, H:i')
+                                    ->placeholder('-'),
+                                Infolists\Components\TextEntry::make('remaining_amount')
+                                    ->label('Sisa Tagihan')
+                                    ->money('IDR'),
+                                Infolists\Components\TextEntry::make('transfer_verified_at')
+                                    ->label('Status Verifikasi')
+                                    ->state(fn (Order $record): string => $record->isPelunasanVerified()
+                                        ? 'Lunas - diverifikasi '.$record->transfer_verified_at->format('d M Y, H:i')
+                                        : 'Menunggu verifikasi admin')
+                                    ->badge()
+                                    ->color(fn (Order $record): string => $record->isPelunasanVerified() ? 'success' : 'warning'),
+                                Infolists\Components\TextEntry::make('transferVerifier.name')
+                                    ->label('Diverifikasi Oleh')
+                                    ->placeholder('-'),
+                            ]),
+                    ])
+                    ->visible(fn ($record) => $record?->hasTransferProof() ?? false),
 
                 Section::make('Indent Info')
                     ->schema([

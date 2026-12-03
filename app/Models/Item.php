@@ -126,21 +126,46 @@ class Item extends Model
     }
 
     /**
+     * Spec keys holding engine CC, ordered by brand preference.
+     *
+     * @return array<int, string>
+     */
+    private function engineCcSpecKeys(): array
+    {
+        $brand = strtolower(trim(($this->brand?->slug ?? '').' '.($this->brand?->name ?? '')));
+
+        $usesKapasitas = ['wmoto', 'sm sport', 'zontes', 'kove', 'zeeho'];
+        foreach ($usesKapasitas as $needle) {
+            if ($needle !== '' && str_contains($brand, $needle)) {
+                return ['kapasitas'];
+            }
+        }
+
+        if (str_contains($brand, 'cfmoto')) {
+            return ['displacement', 'kapasitas'];
+        }
+
+        return ['displacement', 'cc', 'kapasitas', 'silinder'];
+    }
+
+    /**
      * Extract engine CC from specifications or item name.
+     * Returns null for electric units (no CC info) -> treated as <250cc for DP.
      */
     public function engineCc(): ?int
     {
-        $spec = $this->specifications()
-            ->where(function ($q) {
-                $q->whereRaw('LOWER(`key`) LIKE ?', ['%cc%'])
-                    ->orWhereRaw('LOWER(`key`) LIKE ?', ['%kapasitas%'])
-                    ->orWhereRaw('LOWER(`key`) LIKE ?', ['%displacement%'])
-                    ->orWhereRaw('LOWER(`key`) LIKE ?', ['%silinder%']);
-            })
-            ->first();
+        $specs = $this->specifications()->get();
 
-        if ($spec && preg_match('/(\d{2,4})/', (string) $spec->value, $m)) {
-            return (int) $m[1];
+        foreach ($this->engineCcSpecKeys() as $key) {
+            $matches = $specs->filter(fn ($s) => str_contains(strtolower((string) $s->key), $key));
+            $candidate = $matches->first(fn ($s) => strtolower(trim((string) $s->key)) === $key) ?? $matches->first();
+
+            if ($candidate && preg_match('/(\d{2,4})/', (string) $candidate->value, $m)) {
+                $val = (int) $m[1];
+                if ($val >= 50 && $val <= 2000) {
+                    return $val;
+                }
+            }
         }
 
         if (preg_match('/(\d{2,4})\s*(?:cc)?/i', (string) $this->name, $m)) {

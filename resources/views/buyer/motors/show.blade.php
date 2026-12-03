@@ -83,7 +83,7 @@
                     @elseif($item->stock_status === 'indent')
                         <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;background:#fef3c7;color:#92400e;">
                             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;"></span>
-                            Indent - DP 50%
+                            Indent
                         </span>
                         @if($item->discount_type)
                             - Diskon: <span style="color:#f59e0b;font-weight:500;">{{ strtoupper($item->discount_type) }} {{ $item->discount_type === 'percent' ? number_format($item->discount_value, 1, ',', '.') . '%' : 'Rp '.number_format($item->discount_value, 0, ',', '.') }}</span>
@@ -122,7 +122,7 @@
                             @endphp
                             <button type="submit" class="btn btn-primary" style="width:100%;" id="addToCartBtn">
                                 @if($item->stock_status === 'indent' || $firstColorStock <= 0)
-                                    Pesan Indent (DP 50%)
+                                    Indent
                                 @else
                                     Tambah ke Keranjang
                                 @endif
@@ -131,7 +131,7 @@
 
                         @if($item->stock_status === 'indent' || $firstColorStock <= 0)
                             <div class="indent-notice">
-                                Produk ini tersedia secara indent. DP 50% akan dibayarkan saat checkout.
+                                Produk ini tersedia secara indent. Silakan pesan, unit disusun begitu stok tersedia.
                             </div>
                         @endif
                     @endif
@@ -626,7 +626,7 @@
                     if (stock > 0) {
                         btn.textContent = 'Tambah ke Keranjang';
                     } else {
-                        btn.textContent = 'Pesan Indent (DP 50%)';
+                        btn.textContent = 'Indent';
                     }
                 }
             }
