@@ -61,8 +61,12 @@ class OrderController extends Controller
         $buyerCreditTimeline = $order->creditApplication?->usesInitialQr()
             ? $order->creditApplication->buyerWorkflowTimeline()
             : null;
+        $orderTimeline = $buyerCreditTimeline
+            ?? ($creditTimeline
+                ? collect($creditTimeline)->map(fn (array $step): array => $step + ['current' => false])->all()
+                : collect($timeline)->map(fn (array $step): array => $step + ['current' => false, 'description' => null])->all());
 
-        return view('buyer.orders.show', compact('order', 'timeline', 'creditTimeline', 'buyerCreditTimeline'));
+        return view('buyer.orders.show', compact('order', 'orderTimeline', 'creditTimeline'));
     }
 
     public function invoice(Request $request, Order $order)

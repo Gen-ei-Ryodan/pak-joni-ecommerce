@@ -369,118 +369,42 @@
 
         {{-- RIGHT SIDEBAR --}}
         <div class="sidebar-sticky">
-            {{-- Timeline --}}
+            {{-- Single order timeline. Credit steps replace the generic payment steps when applicable. --}}
             <div class="sidebar-card">
                 <div class="card-title-sm">Order Timeline</div>
+                @if($order->creditApplication?->usesInitialQr())
+                    <div class="muted" style="font-size:12px;margin-bottom:8px;">
+                        {{ $order->creditApplication->application_no }}
+                        @if($order->creditApplication->leasing_name)
+                            · {{ $order->creditApplication->leasing_name }}
+                        @endif
+                    </div>
+                @endif
                 <div class="timeline-modern">
-                    @php($hasCurrent = false)
-                    @foreach($timeline as $i => $t)
-                        @php($isCurrent = !$hasCurrent && !$t['done'] && $i > 0)
-                        @php($hasCurrent = $hasCurrent || $isCurrent)
+                    @php($hasCurrentStep = false)
+                    @foreach($orderTimeline as $step)
+                        @php($isCurrentStep = !$hasCurrentStep && !$step['done'] && ($step['current'] ?? false))
+                        @php($hasCurrentStep = $hasCurrentStep || $isCurrentStep)
                         <div class="timeline-step">
                             <div class="timeline-indicator">
-                                <div class="timeline-dot {{ $t['done'] ? 'done' : ($isCurrent ? 'current' : '') }}"></div>
+                                <div class="timeline-dot {{ $step['done'] ? 'done' : ($isCurrentStep ? 'current' : '') }}"></div>
                                 @if(!$loop->last)
-                                    <div class="timeline-line {{ $t['done'] ? 'done' : 'pending' }}"></div>
+                                    <div class="timeline-line {{ $step['done'] ? 'done' : 'pending' }}"></div>
                                 @endif
                             </div>
                             <div class="timeline-content">
-                                <div class="timeline-label {{ !$t['done'] ? 'pending' : '' }}">{{ $t['label'] }}</div>
-                                @if($t['time'])
-                                    <div class="timeline-time">{{ $t['time']->format('d M Y, H:i') }}</div>
+                                <div class="timeline-label {{ !$step['done'] ? 'pending' : '' }}">{{ $step['label'] }}</div>
+                                @if(!empty($step['description']))
+                                    <div class="muted" style="font-size:11px;line-height:1.5;">{{ $step['description'] }}</div>
+                                @endif
+                                @if($step['time'])
+                                    <div class="timeline-time">{{ $step['time']->format('d M Y, H:i') }}</div>
                                 @endif
                             </div>
                         </div>
                     @endforeach
                 </div>
             </div>
-
-            {{-- Timeline Kredit (khusus pembelian kredit) --}}
-            @if($buyerCreditTimeline)
-                <div class="sidebar-card">
-                    <div class="card-title-sm">Tahapan Pembelian Kredit</div>
-                    <div class="timeline-modern">
-                        @foreach($buyerCreditTimeline as $step)
-                            <div class="timeline-step">
-                                <div class="timeline-indicator">
-                                    <div class="timeline-dot {{ $step['done'] ? 'done' : ($step['current'] ? 'current' : '') }}"></div>
-                                    @if(!$loop->last)
-                                        <div class="timeline-line {{ $step['done'] ? 'done' : 'pending' }}"></div>
-                                    @endif
-                                </div>
-                                <div class="timeline-content">
-                                    <div class="timeline-label {{ !$step['done'] ? 'pending' : '' }}">{{ $step['label'] }}</div>
-                                    @if($step['time'])
-                                        <div class="timeline-time">{{ $step['time']->format('d M Y, H:i') }}</div>
-                                    @endif
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-            @if($order->isCredit() && $creditTimeline && ! $order->creditApplication?->usesInitialQr())
-                <div class="sidebar-card">
-                    <div class="card-title-sm">Timeline Kredit</div>
-                    @if($order->creditApplication)
-                        <div class="muted" style="font-size:12px;margin-bottom:8px;">
-                            No. Pengajuan: <span style="font-family:var(--mono);">{{ $order->creditApplication->application_no }}</span>
-                            @if($order->creditApplication->leasing_name)
-                                <br>Leasing: {{ $order->creditApplication->leasing_name }}
-                            @endif
-                        </div>
-                    @endif
-                    <div class="timeline-modern">
-                        @php($hasCurrentCredit = false)
-                        @foreach($creditTimeline as $i => $t)
-                            @php($isCurrentCredit = !$hasCurrentCredit && !$t['done'] && $t['current'])
-                            @php($hasCurrentCredit = $hasCurrentCredit || $isCurrentCredit)
-                            <div class="timeline-step">
-                                <div class="timeline-indicator">
-                                    <div class="timeline-dot {{ $t['done'] ? 'done' : ($isCurrentCredit ? 'current' : '') }}"></div>
-                                    @if(!$loop->last)
-                                        <div class="timeline-line {{ $t['done'] ? 'done' : 'pending' }}"></div>
-                                    @endif
-                                </div>
-                                <div class="timeline-content">
-                                    <div class="timeline-label {{ !$t['done'] ? 'pending' : '' }}">{{ $t['label'] }}</div>
-                                    <div class="muted" style="font-size:11px;line-height:1.5;">{{ $t['description'] }}</div>
-                                    @if($t['time'])
-                                        <div class="timeline-time">{{ $t['time']->format('d M Y, H:i') }}</div>
-                                    @endif
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-
-                    @if($order->creditApplication)
-                        <div style="margin-top:10px;padding:8px 10px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);border-radius:8px;font-size:12px;display:grid;gap:4px;">
-                            <div class="summary-row" style="margin:0;">
-                                <span style="color:var(--muted);">DP (customer)</span>
-                                <span>
-                                    @if($order->creditApplication->dpPayment())
-                                        Rp {{ number_format((float) $order->creditApplication->dpPayment()->amount, 0, ',', '.') }} ✓
-                                    @elseif($order->creditApplication->dp_amount > 0)
-                                        Rp {{ number_format((float) $order->creditApplication->dp_amount, 0, ',', '.') }} — menunggu
-                                    @else
-                                        Menentukan leasing
-                                    @endif
-                                </span>
-                            </div>
-                            <div class="summary-row" style="margin:0;">
-                                <span style="color:var(--muted);">Pelunasan (leasing)</span>
-                                <span>
-                                    @if($order->creditApplication->pelunasanPayment())
-                                        Rp {{ number_format((float) $order->creditApplication->pelunasanPayment()->amount, 0, ',', '.') }} ✓
-                                    @else
-                                        Menunggu leasing
-                                    @endif
-                                </span>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-            @endif
 
             {{-- Payment Summary --}}
             <div class="sidebar-card">
