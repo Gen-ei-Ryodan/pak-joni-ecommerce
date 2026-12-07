@@ -8,6 +8,7 @@ use App\Models\CreditApplication;
 use App\Models\Order;
 use App\Services\CreditWorkflow;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class CreditController extends Controller
@@ -27,6 +28,20 @@ class CreditController extends Controller
         }
 
         return back()->with('status', $data['decision'] === 'approve' ? 'Simulasi disetujui.' : 'CANCEL DP KEMBALI');
+    }
+
+    public function preview(Request $request, Order $order, string $slot)
+    {
+        $credit = $this->ownedApplication($request, $order);
+        abort_unless(isset(CreditApplication::DOCUMENTS[$slot]), 404);
+        $path = $credit->documents[$slot] ?? null;
+        $disk = Storage::disk('local');
+        abort_unless($path && $disk->exists($path), 404);
+
+        return $disk->response($path, $slot.'.'.pathinfo($path, PATHINFO_EXTENSION), [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function upload(Request $request, Order $order, CreditWorkflow $workflow)

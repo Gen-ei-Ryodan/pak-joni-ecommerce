@@ -27,6 +27,23 @@ class CreditPurchaseTest extends TestCase
         return User::factory()->create(['role' => 'buyer']);
     }
 
+    public function test_saved_credit_document_is_previewed_only_by_order_owner(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('local');
+        $owner = $this->buyer();
+        $order = $this->placeCreditOrder($owner);
+        $path = 'credit/test/identity.png';
+        $disk->put($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='));
+        $credit = $order->creditApplication;
+        $credit->update(['stage' => 'credit_documents', 'initial_dp_amount' => 500000, 'documents' => ['ktp' => $path]]);
+        $url = route('buyer.credit.preview', ['order' => $order->order_no, 'slot' => 'ktp']);
+        $this->get('/my/orders/'.$order->order_no)->assertOk()->assertSee('1 dari 6')->assertSee($url);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $credit->update(['stage' => 'leasing_survey']);
+        $this->get('/my/orders/'.$order->order_no)->assertOk()->assertSee($url)->assertDontSee('Ganti file');
+        $this->actingAs($this->buyer())->get($url)->assertForbidden();
+    }
+
     private function admin(): User
     {
         return User::factory()->create(['role' => 'admin']);

@@ -39,18 +39,8 @@
             </div>
         @endif
 
-        @if($credit->stage === 'credit_documents')
-            <strong>Dokumen persyaratan leasing</strong>
-            <span class="muted">PDF, JPG, atau PNG. Maksimal 5 MB per file.</span>
-            @foreach(\App\Models\CreditApplication::DOCUMENTS as $slot => $label)
-                <form method="post" action="{{ route('buyer.credit.upload', ['order' => $order->order_no]) }}" enctype="multipart/form-data" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    @csrf
-                    <input type="hidden" name="slot" value="{{ $slot }}">
-                    <label for="credit-{{ $slot }}" style="min-width:190px;">{{ $label }} @if(isset($credit->documents[$slot])) ✓ @endif</label>
-                    <input id="credit-{{ $slot }}" name="document" type="file" accept=".pdf,.jpg,.jpeg,.png" required>
-                    <button class="btn">{{ isset($credit->documents[$slot]) ? 'Ganti' : 'Unggah' }}</button>
-                </form>
-            @endforeach
+        @if($credit->stage === 'credit_documents' || !empty($credit->documents))
+            @include('buyer.orders.credit-documents')
         @endif
 
         @if($credit->leasing_dp_amount !== null)
