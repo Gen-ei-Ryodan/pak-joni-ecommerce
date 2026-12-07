@@ -349,7 +349,12 @@ class Order extends Model
                 $paymentFor = 'Pelunasan oleh leasing untuk '.$itemName;
                 $buyerName = $this->creditApplication->leasing_name;
             } elseif ($this->isCashVehicle() && $this->dp_amount > 0) {
-                $amount = (float) ($this->remaining_amount > 0 ? $this->remaining_amount : max(0, $this->total - $this->dp_amount));
+                $orderValue = self::roundToNearestThousand(
+                    (float) $this->subtotal + (float) $this->shipping_cost - (float) $this->discount_amount
+                );
+                $amount = (float) ($this->remaining_amount > 0
+                    ? $this->remaining_amount
+                    : max(0, $orderValue - (float) $this->dp_amount));
                 $paymentFor = 'Pelunasan Pembelian ' . $itemName;
             } else {
                 $amount = (float) $this->total;

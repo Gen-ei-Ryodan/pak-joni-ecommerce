@@ -285,8 +285,9 @@
         @php
             $item = $order->vehicleItems()->first() ?? $order->items->first();
             $qty = $item ? max(1, (int) $item->quantity) : 1;
-            $price = $item ? ((float) $item->line_total / $qty) : (float) $order->total;
-            $total = $item ? (float) $item->line_total : (float) $order->total;
+            $vehicleTotal = (float) $order->vehicleItems()->sum('line_total');
+            $price = $item ? ((float) $item->line_total / $qty) : $vehicleTotal;
+            $total = $vehicleTotal > 0 ? $vehicleTotal : ($item ? (float) $item->line_total : (float) $order->total);
             $rawItemName = $item ? ($item->name . ($item->variant_name ? ' ' . $item->variant_name : '')) : '-';
             $itemName = strtoupper($rawItemName);
         @endphp
@@ -320,7 +321,7 @@
             <td colspan="2" class="b-right">TOTAL KESELURUHAN</td>
             <td class="b-right" style="text-align: center;">{{ $qty }}</td>
             <td style="text-align: right; padding-right: 12px;">
-                <span style="float: left;">Rp</span> {{ number_format($order->creditApplication?->usesInitialQr() ? $order->creditApplication->orderValue() : (float) $order->total, 0, ',', '.') }}
+                <span style="float: left;">Rp</span> {{ number_format($total, 0, ',', '.') }}
             </td>
         </tr>
     </table>
