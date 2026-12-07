@@ -538,12 +538,12 @@ class OrderResource extends Resource
     {
         return $schema
             ->schema([
-                Section::make('Order Information')
+                Section::make('Ringkasan pesanan')
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(['md' => 3])
                             ->schema([
                                 Infolists\Components\TextEntry::make('order_no')
-                                    ->label('Order No')
+                                    ->label('Nomor pesanan')
                                     ->copyable(),
                                 Infolists\Components\TextEntry::make('status')
                                     ->badge()
@@ -566,22 +566,22 @@ class OrderResource extends Resource
                                         default => $state,
                                     }),
                                 Infolists\Components\TextEntry::make('created_at')
-                                    ->label('Order Date')
+                                    ->label('Tanggal pesanan')
                                     ->dateTime('d M Y, H:i'),
                             ]),
 
-                        Grid::make(3)
+                        Grid::make(['md' => 3])
                             ->schema([
                                 Infolists\Components\TextEntry::make('user.name')
-                                    ->label('Customer Name'),
+                                    ->label('Nama pelanggan'),
                                 Infolists\Components\TextEntry::make('user.email')
-                                    ->label('Customer Email'),
+                                    ->label('Email pelanggan'),
                                 Infolists\Components\TextEntry::make('payment_method')
-                                    ->label('Payment Method')
+                                    ->label('Metode pembayaran')
                                     ->formatStateUsing(fn (?string $state) => $state ? strtoupper($state) : '-'),
                             ]),
 
-                        Grid::make(3)
+                        Grid::make(['md' => 3])
                             ->schema([
                                 Infolists\Components\IconEntry::make('is_admin_verified')
                                     ->label('Verifikasi Admin')
@@ -603,9 +603,30 @@ class OrderResource extends Resource
                             ->visible(fn ($record) => ! empty($record?->ktp_image_path)),
                     ]),
 
-                Section::make('Payment Summary')
+                Section::make('Barang yang dipesan')
                     ->schema([
-                        Grid::make(4)
+                        Infolists\Components\RepeatableEntry::make('items')
+                            ->label('')
+                            ->schema([
+                                Grid::make(['sm' => 2, 'xl' => 4])
+                                    ->schema([
+                                        Infolists\Components\TextEntry::make('name')
+                                            ->label('Produk'),
+                                        Infolists\Components\TextEntry::make('variant_name')
+                                            ->label('Varian')
+                                            ->placeholder('-'),
+                                        Infolists\Components\TextEntry::make('quantity')
+                                            ->label('Jumlah'),
+                                        Infolists\Components\TextEntry::make('line_total')
+                                            ->label('Total')
+                                            ->money('IDR'),
+                                    ]),
+                            ]),
+                    ]),
+
+                Section::make('Ringkasan pembayaran')
+                    ->schema([
+                        Grid::make(['sm' => 2, 'xl' => 4])
                             ->schema([
                                 Infolists\Components\TextEntry::make('subtotal')
                                     ->money('IDR'),
@@ -637,7 +658,7 @@ class OrderResource extends Resource
 
                 Section::make('Pembelian Kredit')
                     ->schema([
-                        Grid::make(4)
+                        Grid::make(['sm' => 2, 'xl' => 4])
                             ->schema([
                                 Infolists\Components\TextEntry::make('purchase_type')
                                     ->label('Tipe')
@@ -657,7 +678,7 @@ class OrderResource extends Resource
                                     ->formatStateUsing(fn (?string $state): string => $state ? \App\Models\CreditApplication::stageLabelStatic($state) : '-')
                                     ->placeholder('-'),
                             ]),
-                        Grid::make(4)
+                        Grid::make(['sm' => 2, 'xl' => 4])
                             ->schema([
                                 Infolists\Components\TextEntry::make('credit_dp_summary')
                                     ->state(fn (Order $record) => $record->creditApplication?->usesInitialQr()
@@ -688,7 +709,7 @@ class OrderResource extends Resource
                 Section::make('Bukti Transfer Pelunasan')
                     ->description('Bukti transfer manual yang diunggah customer untuk pelunasan (menggantikan QRIS pelunasan).')
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(['md' => 3])
                             ->schema([
                                 Infolists\Components\ImageEntry::make('transfer_proof_path')
                                     ->label('Bukti Transfer')
@@ -715,7 +736,7 @@ class OrderResource extends Resource
                     ])
                     ->visible(fn ($record) => $record?->hasTransferProof() ?? false),
 
-                Section::make('Indent Info')
+                Section::make('Informasi inden')
                     ->schema([
                         Infolists\Components\TextEntry::make('indent_status')
                             ->label('Indent Status')
@@ -757,7 +778,7 @@ class OrderResource extends Resource
                     ->visible(fn (Order $record) => ! $record->isDealerPickup()),
                 Section::make('Info Kurir')
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(['md' => 3])
                             ->schema([
                                 Infolists\Components\TextEntry::make('courier_name')
                                     ->label('Kurir')
@@ -790,26 +811,6 @@ class OrderResource extends Resource
                     ])
                     ->visible(fn (Order $record) => $record->isDealerPickup()),
 
-                Section::make('Order Items')
-                    ->schema([
-                        Infolists\Components\RepeatableEntry::make('items')
-                            ->label('')
-                            ->schema([
-                                Grid::make(4)
-                                    ->schema([
-                                        Infolists\Components\TextEntry::make('name')
-                                            ->label('Product'),
-                                        Infolists\Components\TextEntry::make('variant_name')
-                                            ->label('Variant')
-                                            ->placeholder('-'),
-                                        Infolists\Components\TextEntry::make('quantity')
-                                            ->label('Qty'),
-                                        Infolists\Components\TextEntry::make('line_total')
-                                            ->label('Total')
-                                            ->money('IDR'),
-                                    ]),
-                            ]),
-                    ]),
             ])
             ->columns(1);
     }
