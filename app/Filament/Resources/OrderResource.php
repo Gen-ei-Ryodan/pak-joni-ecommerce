@@ -98,6 +98,7 @@ class OrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->recordUrl(fn (Order $record): ?string => static::canView($record) ? static::getUrl('view', ['record' => $record]) : null)
             ->defaultSort('id', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('order_no')
