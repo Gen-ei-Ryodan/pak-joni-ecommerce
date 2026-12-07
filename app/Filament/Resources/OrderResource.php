@@ -264,6 +264,14 @@ class OrderResource extends Resource
             ->actions([
                 Actions\EditAction::make()
                     ->label('Edit'),
+                Actions\Action::make('view_transfer_proof')
+                    ->label('Lihat Bukti Transfer')
+                    ->icon('heroicon-o-eye')
+                    ->color('info')
+                    ->visible(fn (Order $record): bool => $record->hasTransferProof()
+                        && (auth()->user()?->hasPermission('orders.update') ?? false))
+                    ->url(fn (Order $record): string => Storage::disk('public')->url($record->transfer_proof_path))
+                    ->openUrlInNewTab(),
                 self::verifyPelunasanAction(),
                 Actions\DeleteAction::make()
                     ->label('Delete'),
