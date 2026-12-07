@@ -309,6 +309,18 @@ class Order extends Model
             || ($this->paid_at !== null && (float) $this->remaining_amount <= 0 && ! in_array($this->payment_status, ['unpaid', 'pending'], true));
     }
 
+    /** Harga penuh order, termasuk pesanan kendaraan yang total pembayarannya dimulai dari DP. */
+    public function payableOrderTotal(): float
+    {
+        if ($this->hasVehicle() && (float) $this->dp_amount > 0) {
+            return (float) self::roundToNearestThousand(
+                (float) $this->subtotal + (float) $this->shipping_cost - (float) $this->discount_amount
+            );
+        }
+
+        return (float) $this->total;
+    }
+
     /** Bukti transfer pelunasan sudah diunggah customer. */
     public function hasTransferProof(): bool
     {

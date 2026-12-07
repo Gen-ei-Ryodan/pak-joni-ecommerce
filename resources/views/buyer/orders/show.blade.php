@@ -466,6 +466,27 @@
                     <span style="color:var(--muted);">Subtotal</span>
                     <span>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</span>
                 </div>
+                @if($order->hasVehicle() && (float) $order->dp_amount > 0)
+                    <div class="summary-row">
+                        <span style="color:var(--muted);">DP dibayar</span>
+                        <span>Rp {{ number_format((float) $order->dp_amount, 0, ',', '.') }}</span>
+                    </div>
+                    @if($order->isCredit() && $order->creditApplication?->usesInitialQr())
+                        <div class="summary-row">
+                            <span style="color:var(--muted);">Kekurangan DP leasing</span>
+                            <span>Rp {{ number_format((float) ($order->creditApplication->dp_shortfall_amount ?? 0), 0, ',', '.') }}</span>
+                        </div>
+                        <div class="summary-row">
+                            <span style="color:var(--muted);">Pelunasan oleh leasing</span>
+                            <span>Rp {{ number_format((float) ($order->creditApplication->leasing_settlement_amount ?? 0), 0, ',', '.') }}</span>
+                        </div>
+                    @else
+                        <div class="summary-row">
+                            <span style="color:var(--muted);">Pelunasan customer</span>
+                            <span>Rp {{ number_format((float) $order->remaining_amount, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
+                @endif
                 <div class="summary-row">
                     <span style="color:var(--muted);">Ongkos Kirim</span>
                     @if($order->isDealerPickup())
@@ -488,8 +509,8 @@
                     </div>
                 @endif
                 <div class="summary-total">
-                    <span>Total</span>
-                    <span style="color:var(--accent);">Rp {{ number_format((float) $order->total, 0, ',', '.') }}</span>
+                    <span>Total harga pesanan</span>
+                    <span style="color:var(--accent);">Rp {{ number_format($order->payableOrderTotal(), 0, ',', '.') }}</span>
                 </div>
             </div>
 
