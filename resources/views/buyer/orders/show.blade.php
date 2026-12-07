@@ -396,6 +396,29 @@
             </div>
 
             {{-- Timeline Kredit (khusus pembelian kredit) --}}
+            @if($buyerCreditTimeline)
+                <div class="sidebar-card">
+                    <div class="card-title-sm">Tahapan Pembelian Kredit</div>
+                    <div class="timeline-modern">
+                        @foreach($buyerCreditTimeline as $step)
+                            <div class="timeline-step">
+                                <div class="timeline-indicator">
+                                    <div class="timeline-dot {{ $step['done'] ? 'done' : ($step['current'] ? 'current' : '') }}"></div>
+                                    @if(!$loop->last)
+                                        <div class="timeline-line {{ $step['done'] ? 'done' : 'pending' }}"></div>
+                                    @endif
+                                </div>
+                                <div class="timeline-content">
+                                    <div class="timeline-label {{ !$step['done'] ? 'pending' : '' }}">{{ $step['label'] }}</div>
+                                    @if($step['time'])
+                                        <div class="timeline-time">{{ $step['time']->format('d M Y, H:i') }}</div>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
             @if($order->isCredit() && $creditTimeline && ! $order->creditApplication?->usesInitialQr())
                 <div class="sidebar-card">
                     <div class="card-title-sm">Timeline Kredit</div>

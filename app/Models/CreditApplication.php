@@ -280,6 +280,61 @@ class CreditApplication extends Model
         return $this->payments()->where('type', 'dp_shortfall')->first();
     }
 
+    public function buyerWorkflowTimeline(): array
+    {
+        $steps = [
+            'initial_dp' => ['label' => 'Menunggu DP awal', 'time' => $this->initial_dp_at],
+            'simulation' => ['label' => 'Menunggu simulasi awal', 'time' => $this->initial_dp_at],
+            'simulation_review' => ['label' => 'Menunggu persetujuan simulasi', 'time' => $this->simulation_approved_at],
+            'credit_documents' => ['label' => 'Melengkapi dokumen kredit', 'time' => $this->documents_sent_at],
+            'leasing_survey' => ['label' => 'Menunggu survey dan keputusan leasing', 'time' => $this->survey_at],
+            'dp_shortfall' => ['label' => 'Menunggu pembayaran kekurangan DP', 'time' => $this->shortfall_paid_at],
+            'shortfall_review' => ['label' => 'Menunggu verifikasi transfer DP', 'time' => $this->shortfall_paid_at],
+            'leasing_invoice' => ['label' => 'Menunggu penagihan ke leasing', 'time' => $this->invoice_sent_at],
+            'leasing_settlement' => ['label' => 'Menunggu pelunasan dari leasing', 'time' => $this->payment_at],
+            'credit_complete' => ['label' => 'Pembayaran leasing diterima', 'time' => $this->payment_at],
+        ];
+        $keys = array_keys($steps);
+        $currentIndex = array_search($this->stage, $keys, true);
+
+        return collect($steps)->map(function (array $step, string $key) use ($keys, $currentIndex) {
+            $index = array_search($key, $keys, true);
+            $done = $currentIndex !== false && $index < $currentIndex;
+
+            if ($key === 'initial_dp') {
+                $done = (bool) $this->initial_dp_at;
+            }
+            if ($key === 'simulation') {
+                $done = $this->simulation_revision > 0;
+            }
+            if ($key === 'simulation_review') {
+                $done = (bool) $this->simulation_approved_at;
+            }
+            if ($key === 'credit_documents') {
+                $done = (bool) $this->documents_sent_at;
+            }
+            if ($key === 'leasing_survey') {
+                $done = (bool) $this->survey_approved_at;
+            }
+            if ($key === 'dp_shortfall' || $key === 'shortfall_review') {
+                $done = (float) $this->dp_shortfall_amount <= 0 || (bool) $this->shortfall_paid_at;
+            }
+            if ($key === 'leasing_invoice') {
+                $done = (bool) $this->invoice_sent_at;
+            }
+            if ($key === 'leasing_settlement' || $key === 'credit_complete') {
+                $done = $this->status === self::STATUS_COMPLETED;
+            }
+
+            return [
+                'label' => $step['label'],
+                'done' => $done,
+                'current' => $key === $this->stage,
+                'time' => $step['time'],
+            ];
+        })->values()->all();
+    }
+
     public function isRejected(): bool
     {
         return $this->status === self::STATUS_REJECTED;

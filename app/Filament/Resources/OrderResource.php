@@ -613,6 +613,8 @@ class OrderResource extends Resource
                                     ->label('Ongkos Kirim')
                                     ->formatStateUsing(fn (Order $record) => $record->isDealerPickup() ? 'Gratis' : 'Rp '.number_format((float) $record->shipping_cost, 0, ',', '.')),
                                 Infolists\Components\TextEntry::make('total')
+                                    ->state(fn (Order $record) => $record->payableOrderTotal())
+                                    ->label('Total Pesanan')
                                     ->money('IDR'),
                                 Infolists\Components\TextEntry::make('payment_status')
                                     ->badge()
@@ -651,22 +653,17 @@ class OrderResource extends Resource
                                 Infolists\Components\TextEntry::make('creditApplication.stage')
                                     ->label('Tahap')
                                     ->badge()
-                                    ->color(fn (?string $state): string => match ($state) {
-                                        'spk' => 'gray',
-                                        'survey' => 'info',
-                                        'survey_approved' => 'purple',
-                                        'unit_preparation' => 'warning',
-                                        'payment' => 'orange',
-                                        'unit_pickup' => 'success',
-                                        default => 'gray',
-                                    })
+                                    ->color(fn (?string $state): string => $state === 'credit_cancelled' ? 'danger' : 'info')
                                     ->formatStateUsing(fn (?string $state): string => $state ? \App\Models\CreditApplication::stageLabelStatic($state) : '-')
                                     ->placeholder('-'),
                             ]),
                         Grid::make(4)
                             ->schema([
-                                Infolists\Components\TextEntry::make('creditApplication.dp_amount')
-                                    ->label('Nominal DP (PO)')
+                                Infolists\Components\TextEntry::make('credit_dp_summary')
+                                    ->state(fn (Order $record) => $record->creditApplication?->usesInitialQr()
+                                        ? $record->creditApplication->leasing_dp_amount
+                                        : $record->creditApplication?->dp_amount)
+                                    ->label('DP leasing')
                                     ->money('IDR')
                                     ->placeholder('-'),
                                 Infolists\Components\TextEntry::make('creditApplication.po_number')
@@ -674,9 +671,11 @@ class OrderResource extends Resource
                                     ->placeholder('-'),
                                 Infolists\Components\TextEntry::make('credit_dp_paid')
                                     ->label('DP Tercatat')
-                                    ->state(fn (Order $record): string => $record->creditApplication?->dpPayment()
+                                    ->state(fn (Order $record): string => $record->creditApplication?->usesInitialQr()
+                                        ? 'Rp '.number_format((float) $record->creditApplication->initial_dp_amount, 0, ',', '.')
+                                        : ($record->creditApplication?->dpPayment()
                                         ? 'Rp '.number_format((float) $record->creditApplication->dpPayment()->amount, 0, ',', '.')
-                                        : 'Belum ada'),
+                                        : 'Belum ada')),
                                 Infolists\Components\TextEntry::make('credit_pelunasan_paid')
                                     ->label('Pelunasan Tercatat')
                                     ->state(fn (Order $record): string => $record->creditApplication?->pelunasanPayment()

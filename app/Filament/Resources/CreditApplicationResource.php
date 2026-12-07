@@ -48,7 +48,7 @@ class CreditApplicationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['order.user', 'payments']);
+        return parent::getEloquentQuery()->with(['order.user', 'order.items', 'payments']);
     }
 
     public static function table(Table $table): Table
@@ -57,37 +57,20 @@ class CreditApplicationResource extends Resource
             ->defaultSort('id', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('application_no')
-                    ->label('No. Pengajuan')
+                    ->label('Pengajuan')
                     ->searchable()
                     ->copyable()
-                    ->sortable(),
-
-                Tables\Columns\TextColumn::make('order.order_no')
-                    ->label('Order No')
-                    ->searchable()
-                    ->copyable(),
+                    ->sortable()
+                    ->description(fn (CreditApplication $record): string => 'Order '.$record->order?->order_no),
 
                 Tables\Columns\TextColumn::make('order.user.name')
                     ->label('Customer')
                     ->searchable(),
 
-                Tables\Columns\TextColumn::make('leasing_name')
-                    ->label('Leasing')
-                    ->placeholder('-')
-                    ->searchable(),
-
                 Tables\Columns\TextColumn::make('stage')
                     ->label('Tahap')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'spk' => 'gray',
-                        'survey' => 'info',
-                        'survey_approved' => 'purple',
-                        'unit_preparation' => 'warning',
-                        'payment' => 'orange',
-                        'unit_pickup' => 'success',
-                        default => 'gray',
-                    })
+                    ->color(fn (string $state): string => $state === 'credit_cancelled' ? 'danger' : 'info')
                     ->formatStateUsing(fn (string $state): string => CreditApplication::stageLabelStatic($state)),
 
                 Tables\Columns\TextColumn::make('status')
@@ -107,21 +90,11 @@ class CreditApplicationResource extends Resource
                         default => $state,
                     }),
 
-                Tables\Columns\TextColumn::make('effective_dp')
-                    ->state(fn (CreditApplication $record) => $record->usesInitialQr() ? $record->leasing_dp_amount : $record->dp_amount)
-                    ->label('DP (PO Leasing)')
+                Tables\Columns\TextColumn::make('dp_summary')
+                    ->state(fn (CreditApplication $record): float => (float) ($record->leasing_dp_amount ?? $record->initial_dp_amount ?? $record->dp_amount))
+                    ->label('DP')
                     ->money('IDR')
-                    ->placeholder('-'),
-
-                Tables\Columns\TextColumn::make('paid_summary')
-                    ->label('Tercatat')
-                    ->state(fn (CreditApplication $record): string => 'Rp '.number_format($record->totalPaid(), 0, ',', '.'))
-                    ->description(fn (CreditApplication $record): string => 'dari Rp '.number_format($record->orderValue(), 0, ',', '.')),
-
-                Tables\Columns\TextColumn::make('created_at')
-                    ->label('Diajukan')
-                    ->dateTime('d M Y H:i')
-                    ->sortable(),
+                    ->description(fn (CreditApplication $record): string => $record->leasing_name ?: 'Leasing belum dipilih'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('stage')
@@ -138,7 +111,7 @@ class CreditApplicationResource extends Resource
                     ]),
             ])
             ->actions([
-                Actions\ViewAction::make(),
+                Actions\ViewAction::make()->label('Buka Pengajuan'),
             ])
             ->bulkActions([]);
     }
