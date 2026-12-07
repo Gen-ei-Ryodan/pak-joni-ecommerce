@@ -297,7 +297,8 @@ class CreditApplicationResource extends Resource
                             ->label('Diajukan Pada')
                             ->dateTime('d M Y H:i'),
                     ]),
-            ]);
+            ])
+            ->columns(1);
     }
 
     public static function getPages(): array

@@ -60,8 +60,10 @@ class ViewCreditApplication extends ViewRecord
 
         return [
             Actions\Action::make('open_order')
-                ->label('Buka Pesanan')
-                ->url(fn (): string => OrderResource::getUrl('view', ['record' => $this->record->order])),
+                ->label('Lihat Order Terkait')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->url(fn (): string => OrderResource::getUrl('view', ['record' => $this->record->order]))
+                ->openUrlInNewTab(),
             $this->workflowAction('publish_simulation', 'Kirim Simulasi', ['simulation', 'simulation_review'],
                 fn (array $data) => $workflow->publishSimulation($this->record, $data))
                 ->schema([
