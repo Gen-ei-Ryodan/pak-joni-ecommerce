@@ -164,8 +164,7 @@
                                     </div>
                                 </label>
                                 <div id="credit-note" style="display:none;margin-top:2px;padding:8px 10px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:8px;font-size:12px;color:#1d4ed8;">
-                                    Tahapan kredit: SPK → Survey → Persetujuan Survey → Persiapan Unit → Pembayaran (DP + Pelunasan) → Pengambilan Unit.
-                                    Nominal DP mengikuti keputusan leasing.
+                                    SPK dan kwitansi tersedia setelah DP awal dibayar. Simulasi dan unggah dokumen kredit tersedia di detail pesanan.
                                 </div>
                                 <script>
                                     (function () {
@@ -173,7 +172,15 @@
                                         var cashRadio = document.getElementById('pm-cash');
                                         var creditRadio = document.getElementById('pm-credit');
                                         if (!creditNote || !cashRadio || !creditRadio) return;
-                                        function sync() { creditNote.style.display = creditRadio.checked ? 'block' : 'none'; }
+                                        function sync() {
+                                            creditNote.style.display = creditRadio.checked ? 'block' : 'none';
+                                            var ktp = document.querySelector('[name="ktp_photo"]');
+                                            if (ktp) {
+                                                ktp.required = !creditRadio.checked;
+                                                ktp.disabled = creditRadio.checked;
+                                                ktp.closest('.field').hidden = creditRadio.checked;
+                                            }
+                                        }
                                         cashRadio.addEventListener('change', sync);
                                         creditRadio.addEventListener('change', sync);
                                         sync();

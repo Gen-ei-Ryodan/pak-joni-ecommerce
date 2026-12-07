@@ -284,7 +284,7 @@ class Order extends Model
             // Order tunai: default kosong (tidak dicentang). Order kredit: berkas fisik disiapkan untuk leasing.
             'checklist_docs' => is_array($this->spk_checklist_docs)
                 ? $this->spk_checklist_docs
-                : ($this->isCredit() ? ['ktp_suami', 'kartu_keluarga', 'slip_gaji', 'rekening_listrik', 'bukti_pbb'] : []),
+                : ($this->isCredit() && ! $this->creditApplication?->usesInitialQr() ? ['ktp_suami', 'kartu_keluarga', 'slip_gaji', 'rekening_listrik', 'bukti_pbb'] : []),
             'spk_notes' => $this->spk_notes ?: '',
             'seller_name' => $this->signatory_name ?: 'Syati',
         ];
@@ -344,7 +344,11 @@ class Order extends Model
                 : self::generateReceiptNumber('dp');
             $paymentFor = 'Pembayaran Uang Muka (DP) / Tanda Jadi ' . $itemName;
         } else {
-            if ($this->isCashVehicle() && $this->dp_amount > 0) {
+            if ($this->creditApplication?->usesInitialQr()) {
+                $amount = (float) $this->creditApplication->leasing_settlement_amount;
+                $paymentFor = 'Pelunasan oleh leasing untuk '.$itemName;
+                $buyerName = $this->creditApplication->leasing_name;
+            } elseif ($this->isCashVehicle() && $this->dp_amount > 0) {
                 $amount = (float) ($this->remaining_amount > 0 ? $this->remaining_amount : max(0, $this->total - $this->dp_amount));
                 $paymentFor = 'Pelunasan Pembelian ' . $itemName;
             } else {
@@ -353,12 +357,18 @@ class Order extends Model
             }
             $receiptNo = ($this->receipt_no && str_contains($this->receipt_no, 'KW-LNS'))
                 ? $this->receipt_no
-                : self::generateReceiptNumber('lns');
+                : ($this->creditApplication?->usesInitialQr()
+                    ? $this->order_no.'/KW-LNS/'.($this->creditApplication->payment_at?->year ?? now()->year)
+                    : self::generateReceiptNumber('lns'));
         }
+
+        $settlementDate = ! $isDp && $this->creditApplication?->usesInitialQr()
+            ? $this->creditApplication->payment_at?->toDateString()
+            : null;
 
         return [
             'receipt_no' => $receiptNo,
-            'receipt_date' => $this->receipt_date ? Carbon::parse($this->receipt_date)->toDateString() : ($this->paid_at ? Carbon::parse($this->paid_at)->toDateString() : now()->toDateString()),
+            'receipt_date' => $settlementDate ?? ($this->receipt_date ? Carbon::parse($this->receipt_date)->toDateString() : ($this->paid_at ? Carbon::parse($this->paid_at)->toDateString() : now()->toDateString())),
             'received_from' => $buyerName,
             'amount' => $amount,
             'amount_words' => terbilang($amount),
@@ -560,6 +570,13 @@ class Order extends Model
 
     public function canTransitionTo(string $targetStatus): bool
     {
+        if (in_array($targetStatus, ['processing', 'shipped', 'cancelled'], true) && $this->isCredit()) {
+            $app = $this->creditApplication;
+            if ($app?->usesInitialQr() && ($targetStatus === 'cancelled' || ! $app->shortfall_paid_at)) {
+                return false;
+            }
+        }
+
         $transitions = [
             'unpaid' => ['paid', 'cancelled'],
             'paid' => ['processing', 'cancelled'],

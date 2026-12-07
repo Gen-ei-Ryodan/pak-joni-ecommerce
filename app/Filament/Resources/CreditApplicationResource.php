@@ -36,7 +36,7 @@ class CreditApplicationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
 
-    protected static ?string $navigationLabel = 'Kredit Motor';
+    protected static ?string $navigationLabel = 'Kredit Kendaraan';
 
     protected static ?string $modelLabel = 'Pengajuan Kredit';
 
@@ -96,17 +96,19 @@ class CreditApplicationResource extends Resource
                     ->color(fn (string $state): string => match ($state) {
                         CreditApplication::STATUS_IN_PROGRESS => 'warning',
                         CreditApplication::STATUS_COMPLETED => 'success',
-                        CreditApplication::STATUS_REJECTED => 'danger',
+                        CreditApplication::STATUS_REJECTED, CreditApplication::STATUS_REFUND => 'danger',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         CreditApplication::STATUS_IN_PROGRESS => 'Diproses',
                         CreditApplication::STATUS_COMPLETED => 'Selesai',
                         CreditApplication::STATUS_REJECTED => 'Ditolak',
+                        CreditApplication::STATUS_REFUND => 'CANCEL DP KEMBALI',
                         default => $state,
                     }),
 
-                Tables\Columns\TextColumn::make('dp_amount')
+                Tables\Columns\TextColumn::make('effective_dp')
+                    ->state(fn (CreditApplication $record) => $record->usesInitialQr() ? $record->leasing_dp_amount : $record->dp_amount)
                     ->label('DP (PO Leasing)')
                     ->money('IDR')
                     ->placeholder('-'),
@@ -114,7 +116,7 @@ class CreditApplicationResource extends Resource
                 Tables\Columns\TextColumn::make('paid_summary')
                     ->label('Tercatat')
                     ->state(fn (CreditApplication $record): string => 'Rp '.number_format($record->totalPaid(), 0, ',', '.'))
-                    ->description(fn (CreditApplication $record): string => 'dari Rp '.number_format((float) $record->order?->total, 0, ',', '.')),
+                    ->description(fn (CreditApplication $record): string => 'dari Rp '.number_format($record->orderValue(), 0, ',', '.')),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Diajukan')
@@ -124,7 +126,7 @@ class CreditApplicationResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('stage')
                     ->label('Tahap')
-                    ->options(CreditApplication::STAGES),
+                    ->options(CreditApplication::STAGES + CreditApplication::WORKFLOW_STAGES),
 
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status')
@@ -132,6 +134,7 @@ class CreditApplicationResource extends Resource
                         CreditApplication::STATUS_IN_PROGRESS => 'Diproses',
                         CreditApplication::STATUS_COMPLETED => 'Selesai',
                         CreditApplication::STATUS_REJECTED => 'Ditolak',
+                                        CreditApplication::STATUS_REFUND => 'CANCEL DP KEMBALI',
                     ]),
             ])
             ->actions([
@@ -157,13 +160,14 @@ class CreditApplicationResource extends Resource
                                     ->color(fn (string $state): string => match ($state) {
                                         CreditApplication::STATUS_IN_PROGRESS => 'warning',
                                         CreditApplication::STATUS_COMPLETED => 'success',
-                                        CreditApplication::STATUS_REJECTED => 'danger',
+                                        CreditApplication::STATUS_REJECTED, CreditApplication::STATUS_REFUND => 'danger',
                                         default => 'gray',
                                     })
                                     ->formatStateUsing(fn (string $state): string => match ($state) {
                                         CreditApplication::STATUS_IN_PROGRESS => 'Diproses',
                                         CreditApplication::STATUS_COMPLETED => 'Selesai',
                                         CreditApplication::STATUS_REJECTED => 'Ditolak',
+                        CreditApplication::STATUS_REFUND => 'CANCEL DP KEMBALI',
                                         default => $state,
                                     }),
                                 Infolists\Components\TextEntry::make('stage')
@@ -186,7 +190,8 @@ class CreditApplicationResource extends Resource
                                     ->label('Order No'),
                                 Infolists\Components\TextEntry::make('order.user.name')
                                     ->label('Customer'),
-                                Infolists\Components\TextEntry::make('order.total')
+                                Infolists\Components\TextEntry::make('order_value')
+                                    ->state(fn (CreditApplication $record) => $record->orderValue())
                                     ->label('Total Pesanan')
                                     ->money('IDR'),
                             ]),
@@ -205,7 +210,8 @@ class CreditApplicationResource extends Resource
                             ]),
                         Grid::make(3)
                             ->schema([
-                                Infolists\Components\TextEntry::make('dp_amount')
+                                Infolists\Components\TextEntry::make('effective_dp')
+                                    ->state(fn (CreditApplication $record) => $record->usesInitialQr() ? $record->leasing_dp_amount : $record->dp_amount)
                                     ->label('Nominal DP (dari Leasing)')
                                     ->money('IDR'),
                                 Infolists\Components\TextEntry::make('total_paid')
@@ -217,7 +223,29 @@ class CreditApplicationResource extends Resource
                             ]),
                     ]),
 
+                Section::make('Simulasi, DP, dan Tagihan')
+                    ->visible(fn (CreditApplication $record) => $record->usesInitialQr())
+                    ->columns(3)
+                    ->schema([
+                        Infolists\Components\TextEntry::make('initial_dp_amount')->label('DP awal')->money('IDR'),
+                        Infolists\Components\TextEntry::make('initial_dp_at')->label('DP awal diterima')->dateTime(),
+                        Infolists\Components\TextEntry::make('simulation_dp')->label('DP simulasi')->money('IDR'),
+                        Infolists\Components\TextEntry::make('credit_tenor')->label('Tenor (bulan)'),
+                        Infolists\Components\TextEntry::make('annual_rate')->label('Bunga flat per tahun (%)'),
+                        Infolists\Components\TextEntry::make('additional_fees')->label('Biaya tambahan')->money('IDR'),
+                        Infolists\Components\TextEntry::make('monthly_installment')->label('Estimasi cicilan per bulan')->money('IDR'),
+                        Infolists\Components\TextEntry::make('simulation_approved_at')->label('Simulasi disetujui')->dateTime(),
+                        Infolists\Components\TextEntry::make('documents_sent_at')->label('Dokumen dikirim')->dateTime(),
+                        Infolists\Components\TextEntry::make('dp_shortfall_amount')->label('Kekurangan DP')->money('IDR'),
+                        Infolists\Components\TextEntry::make('shortfall_paid_at')->label('DP leasing terpenuhi')->dateTime(),
+                        Infolists\Components\TextEntry::make('leasing_settlement_amount')->label('Tagihan leasing')->money('IDR'),
+                        Infolists\Components\TextEntry::make('invoice_sent_at')->label('Tagihan dikirim')->dateTime(),
+                        Infolists\Components\TextEntry::make('refund_completed_at')->label('Refund manual dicatat')->dateTime(),
+                        Infolists\Components\TextEntry::make('refund_reference')->label('Referensi refund'),
+                    ]),
+
                 Section::make('Timeline Proses Pembelian Kredit')
+                    ->visible(fn (CreditApplication $record) => ! $record->usesInitialQr())
                     ->description('Urutan tahapan: SPK → Survey → Persetujuan Survey → Persiapan Unit → Pembayaran → Pengambilan Unit.')
                     ->schema(
                         collect(array_keys(CreditApplication::STAGES))
@@ -240,7 +268,7 @@ class CreditApplicationResource extends Resource
                                             ->label('Jenis')
                                             ->badge()
                                             ->color(fn (string $state): string => $state === CreditPayment::TYPE_DP ? 'info' : 'success')
-                                            ->formatStateUsing(fn (string $state): string => $state === CreditPayment::TYPE_DP ? 'DP' : 'Pelunasan'),
+                                            ->formatStateUsing(fn (CreditPayment $record): string => $record->typeLabel()),
                                         Infolists\Components\TextEntry::make('payer_type')
                                             ->label('Dibayar Oleh')
                                             ->badge()

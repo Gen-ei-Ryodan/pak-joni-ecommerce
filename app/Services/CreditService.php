@@ -37,12 +37,17 @@ class CreditService
             return $existing;
         }
 
-        return CreditApplication::create([
+        $application = CreditApplication::create([
             'order_id' => $order->id,
             'application_no' => $this->newApplicationNo(),
-            'stage' => 'spk',
+            'stage' => 'initial_dp',
+            'initial_dp_amount' => (float) $order->dp_amount,
             'status' => CreditApplication::STATUS_IN_PROGRESS,
         ]);
+
+        $order->setRelation('creditApplication', $application);
+
+        return $application;
     }
 
     /**

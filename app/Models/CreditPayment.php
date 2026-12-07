@@ -64,6 +64,7 @@ class CreditPayment extends Model
     {
         return match ($this->type) {
             self::TYPE_DP => 'DP',
+            'dp_shortfall' => 'Kekurangan DP',
             self::TYPE_PELUNASAN => 'Pelunasan',
             default => $this->type,
         };

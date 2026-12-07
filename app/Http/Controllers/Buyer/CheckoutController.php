@@ -255,7 +255,7 @@ class CheckoutController extends Controller
         $subtotal = $cart->items->sum(fn ($it) => (float) $it->price_snapshot * (int) $it->quantity);
 
         // Opsi kredit (leasing) hanya untuk pembelian kendaraan (motor/mobil/ATV).
-        $canCredit = $this->hasVehicleItems($cart);
+        $canCredit = $this->canCheckoutCredit($cart);
 
         // Get applied voucher from session
         $voucherSession = $request->session()->get('checkout.voucher');
@@ -469,8 +469,8 @@ class CheckoutController extends Controller
         }
         $isCredit = $paymentMethod === 'credit';
 
-        if ($isCredit && ! $hasVehicle) {
-            return redirect()->back()->withErrors(['payment_method' => 'Pembelian kredit hanya tersedia untuk motor/kendaraan.']);
+        if ($isCredit && ! $this->canCheckoutCredit($cart)) {
+            return redirect()->back()->withErrors(['payment_method' => 'Kredit hanya untuk satu unit motor, mobil, atau ATV dalam satu pesanan.']);
         }
 
         // SPK validation for vehicle orders
@@ -478,7 +478,7 @@ class CheckoutController extends Controller
             $rules = [
                 'stnk_name' => app()->environment('testing') ? ['nullable', 'string', 'max:255'] : ['required', 'string', 'max:255'],
                 'stnk_address' => app()->environment('testing') ? ['nullable', 'string', 'max:500'] : ['required', 'string', 'max:500'],
-                'ktp_photo' => app()->environment('testing') ? ['nullable'] : ['required', 'image', 'max:5120'],
+                'ktp_photo' => $isCredit ? ['nullable'] : (app()->environment('testing') ? ['nullable'] : ['required', 'image', 'max:5120']),
                 'phone' => ['nullable', 'string', 'max:20'],
                 'ktp_no' => ['nullable', 'string', 'max:30'],
             ];
@@ -491,13 +491,9 @@ class CheckoutController extends Controller
             ]);
         }
 
-        if ($isCredit && ! $hasVehicle) {
-            return redirect()->back()->withErrors(['payment_method' => 'Pembelian kredit hanya tersedia untuk motor/kendaraan.']);
-        }
-
         // Upload KTP if present
         $ktpPath = null;
-        if ($request->hasFile('ktp_photo')) {
+        if (! $isCredit && $request->hasFile('ktp_photo')) {
             $ktpPath = $request->file('ktp_photo')->store('ktp', 'public');
         }
 
@@ -633,12 +629,9 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
                 'spk_payment_type' => $isCredit ? 'credit' : 'cash',
             ]);
 
+            $this->paymentService->createPayment($order, 'qris', 'ocbc');
             if ($isCredit) {
-                // Tidak ada QRIS: pembayaran DP & pelunasan dicatat admin (CreditService).
-                $this->paymentService->createPayment($order, 'credit', 'credit');
                 $this->creditService->createForOrder($order);
-            } else {
-                $this->paymentService->createPayment($order, 'qris', 'ocbc');
             }
 
             foreach ($cart->items as $it) {
@@ -731,9 +724,10 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
         $creditApplication = null;
 
         if ($order->isCredit()) {
-            // Pembelian kredit: tidak ada QRIS — DP & pelunasan dicatat oleh dealer.
             $creditApplication = $order->creditApplication;
-        } else {
+        }
+        if ($order->status === 'unpaid' && $order->payment_status === 'pending'
+            && (! $order->isCredit() || $creditApplication?->usesInitialQr())) {
             try {
                 $qr = $this->ocbcPaymentService->generateQr($order);
                 $qrContent = $qr['qr_content'] ?? null;
@@ -749,6 +743,15 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
         }
 
         return view('buyer.checkout.finish', compact('order', 'qrContent', 'qrError', 'expiresAt', 'creditApplication'));
+    }
+
+    private function canCheckoutCredit(Cart $cart): bool
+    {
+        $item = $cart->items->first();
+
+        return $cart->items->count() === 1
+            && $item?->itemable_type === ItemColor::class
+            && (int) $item->quantity === 1;
     }
 
     /** Cart mengandung minimal satu kendaraan (motor/mobil/ATV) — syarat opsi kredit. */

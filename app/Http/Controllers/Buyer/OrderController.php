@@ -57,7 +57,7 @@ class OrderController extends Controller
         $order->load(['items.part', 'items.variant.part', 'shipment', 'payment', 'creditApplication.payments']);
 
         $timeline = $this->buildTimeline($order);
-        $creditTimeline = $order->creditApplication?->timeline();
+        $creditTimeline = $order->creditApplication?->usesInitialQr() ? null : $order->creditApplication?->timeline();
 
         return view('buyer.orders.show', compact('order', 'timeline', 'creditTimeline'));
     }
@@ -86,7 +86,7 @@ class OrderController extends Controller
         $this->orderService->markAsCompleted($order);
 
         // Pembelian kredit: penerimaan unit oleh customer menutup tahap terakhir.
-        if ($order->creditApplication) {
+        if ($order->creditApplication && ! $order->creditApplication->usesInitialQr()) {
             try {
                 $this->creditService->confirmPickupIfReady(
                     $order->creditApplication,
@@ -171,7 +171,7 @@ class OrderController extends Controller
         $tl = [];
         $tl[] = ['label' => 'Order Created', 'time' => $order->created_at, 'done' => true];
         $tl[] = ['label' => 'Awaiting Payment', 'time' => $order->created_at, 'done' => $order->status !== 'unpaid' || $order->payment_status === 'paid'];
-        $tl[] = ['label' => 'Payment Successful', 'time' => $order->paid_at, 'done' => in_array($order->status, ['paid','processing','shipped','completed'])];
+        $tl[] = ['label' => $order->creditApplication?->usesInitialQr() ? 'DP Awal Dibayar' : 'Payment Successful', 'time' => $order->paid_at, 'done' => in_array($order->status, ['paid','processing','shipped','completed'])];
         $tl[] = ['label' => 'Processing', 'time' => $order->status === 'processing' ? $order->updated_at : null, 'done' => in_array($order->status, ['processing','shipped','completed'])];
         $tl[] = ['label' => $shippedLabel, 'time' => $order->shipped_at, 'done' => in_array($order->status, ['shipped','completed'])];
         $tl[] = ['label' => 'Completed', 'time' => $order->completed_at, 'done' => $order->status === 'completed'];

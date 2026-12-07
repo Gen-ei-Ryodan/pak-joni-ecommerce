@@ -61,7 +61,8 @@ class OcbcController extends Controller
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
-        if ($order->status !== 'unpaid' || $order->payment_status !== 'pending') {
+        if ($order->status !== 'unpaid' || $order->payment_status !== 'pending'
+            || ($order->isCredit() && ! $order->creditApplication?->usesInitialQr())) {
             return response()->json(['error' => 'Order tidak menunggu pembayaran.'], 422);
         }
 
@@ -89,7 +90,7 @@ class OcbcController extends Controller
 
         $expiresAt = data_get($order->payment, 'payload.expires_at');
 
-        if ($order->payment_status === 'paid') {
+        if (in_array($order->payment_status, ['paid', 'dp_paid'], true)) {
             return response()->json(['paid' => true, 'status' => 'paid', 'expires_at' => $expiresAt]);
         }
 

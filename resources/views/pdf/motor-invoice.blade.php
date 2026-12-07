@@ -320,7 +320,7 @@
             <td colspan="2" class="b-right">TOTAL KESELURUHAN</td>
             <td class="b-right" style="text-align: center;">{{ $qty }}</td>
             <td style="text-align: right; padding-right: 12px;">
-                <span style="float: left;">Rp</span> {{ number_format((float) $order->total, 0, ',', '.') }}
+                <span style="float: left;">Rp</span> {{ number_format($order->creditApplication?->usesInitialQr() ? $order->creditApplication->orderValue() : (float) $order->total, 0, ',', '.') }}
             </td>
         </tr>
     </table>

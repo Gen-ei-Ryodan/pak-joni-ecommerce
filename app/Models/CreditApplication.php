@@ -64,6 +64,33 @@ class CreditApplication extends Model
         'unit_pickup' => 'Customer melakukan pengambilan motor',
     ];
 
+    public const WORKFLOW_STAGES = [
+        'initial_dp' => 'Pembayaran DP Awal',
+        'simulation' => 'Menunggu Simulasi Kredit',
+        'simulation_review' => 'Persetujuan Simulasi',
+        'credit_documents' => 'Dokumen Kredit',
+        'leasing_survey' => 'Survey dan Keputusan Leasing',
+        'dp_shortfall' => 'Pembayaran Kekurangan DP',
+        'shortfall_review' => 'Verifikasi Transfer DP',
+        'leasing_invoice' => 'Penagihan ke Leasing',
+        'leasing_settlement' => 'Pelunasan Leasing',
+        'credit_complete' => 'Kredit Selesai',
+        'credit_cancelled' => 'CANCEL DP KEMBALI',
+    ];
+
+    public const DOCUMENTS = [
+        'ktp' => 'KTP pemohon',
+        'kk' => 'Kartu Keluarga',
+        'ktp_suami' => 'KTP suami (opsional)',
+        'ktp_istri' => 'KTP istri (opsional)',
+        'slip_gaji' => 'Slip gaji',
+        'listrik' => 'Rekening listrik',
+        'pbb' => 'Bukti PBB',
+        'tabungan' => 'Rekening tabungan 3 bulan',
+    ];
+
+    public const STATUS_REFUND = 'cancel_dp_kembali';
+
     public const STATUS_IN_PROGRESS = 'in_progress';
     public const STATUS_COMPLETED = 'completed';
     public const STATUS_REJECTED = 'rejected';
@@ -82,6 +109,17 @@ class CreditApplication extends Model
     {
         return [
             'dp_amount' => 'decimal:2',
+            'initial_dp_amount' => 'decimal:2',
+            'leasing_dp_amount' => 'decimal:2',
+            'dp_shortfall_amount' => 'decimal:2',
+            'leasing_settlement_amount' => 'decimal:2',
+            'documents' => 'array',
+            'initial_dp_at' => 'datetime',
+            'documents_sent_at' => 'datetime',
+            'shortfall_paid_at' => 'datetime',
+            'invoice_sent_at' => 'datetime',
+            'refund_completed_at' => 'datetime',
+            'simulation_approved_at' => 'datetime',
             'po_date' => 'date',
             'spk_at' => 'datetime',
             'survey_at' => 'datetime',
@@ -110,7 +148,7 @@ class CreditApplication extends Model
 
     public static function stageLabelStatic(string $stage): string
     {
-        return self::STAGES[$stage] ?? $stage;
+        return self::STAGES[$stage] ?? self::WORKFLOW_STAGES[$stage] ?? $stage;
     }
 
     public function stageLabel(): string
@@ -129,6 +167,7 @@ class CreditApplication extends Model
             self::STATUS_IN_PROGRESS => 'Diproses',
             self::STATUS_COMPLETED => 'Selesai',
             self::STATUS_REJECTED => 'Ditolak',
+            self::STATUS_REFUND => 'CANCEL DP KEMBALI',
             default => $this->status,
         };
     }
@@ -138,7 +177,7 @@ class CreditApplication extends Model
         return match ($this->status) {
             self::STATUS_IN_PROGRESS => 'bg-yellow',
             self::STATUS_COMPLETED => 'bg-green',
-            self::STATUS_REJECTED => 'bg-red',
+            self::STATUS_REJECTED, self::STATUS_REFUND => 'bg-red',
             default => 'bg-gray',
         };
     }
@@ -207,12 +246,38 @@ class CreditApplication extends Model
 
     public function totalPaid(): float
     {
-        return (float) $this->payments()->sum('amount');
+        return (float) $this->payments()->whereNotNull('paid_at')->sum('amount');
     }
 
     public function sisaAmount(): float
     {
-        return max(0, (float) $this->order?->total - $this->totalPaid());
+        return $this->status === self::STATUS_REFUND ? 0 : max(0, $this->orderValue() - $this->totalPaid());
+    }
+
+    public function usesInitialQr(): bool
+    {
+        return (float) $this->initial_dp_amount > 0 && array_key_exists($this->stage, self::WORKFLOW_STAGES);
+    }
+
+    public function orderValue(): float
+    {
+        $order = $this->order;
+
+        return $this->usesInitialQr()
+            ? Order::roundToNearestThousand((float) $order->subtotal + (float) $order->shipping_cost - (float) $order->discount_amount)
+            : (float) $order?->total;
+    }
+
+    public function hasRequiredDocuments(): bool
+    {
+        $required = array_diff_key(self::DOCUMENTS, array_flip(['ktp_suami', 'ktp_istri']));
+
+        return array_diff_key($required, array_filter($this->documents ?? [])) === [];
+    }
+
+    public function shortfallPayment(): ?CreditPayment
+    {
+        return $this->payments()->where('type', 'dp_shortfall')->first();
     }
 
     public function isRejected(): bool

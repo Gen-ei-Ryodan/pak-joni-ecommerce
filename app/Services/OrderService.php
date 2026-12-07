@@ -57,6 +57,11 @@ class OrderService
 
     public function markAsPaid(Order $order, array $extra = []): bool
     {
+        if ($order->isCredit() && $order->creditApplication?->usesInitialQr()
+            && (($extra['payment_provider'] ?? null) !== 'ocbc' || ($extra['payment_status'] ?? null) !== 'dp_paid')) {
+            return false;
+        }
+
         $result = $this->updateStatus($order, 'paid', array_merge([
             'payment_status' => 'paid',
             'paid_at' => now(),

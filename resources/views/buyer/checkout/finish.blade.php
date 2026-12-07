@@ -13,11 +13,10 @@
                 </div>
 
                 <div style="height:20px;"></div>
-                @if($order->isCredit())
-                    <div style="font-size:20px;font-weight:700;">Pengajuan Kredit Diterima!</div>
+                @if($order->creditApplication?->usesInitialQr())
+                    <div style="font-size:20px;font-weight:700;">DP Awal Kredit</div>
                     <div class="muted" style="margin-top:8px;line-height:1.6;font-size:14px;">
-                        Pengajuan pembelian kredit Anda telah tercatat. Nominal DP akan ditentukan oleh pihak leasing
-                        (PO) dan dibayarkan langsung ke dealer; pelunasan dibayarkan oleh leasing.
+                        Bayar DP awal melalui QRIS OCBC. SPK dan kwitansi tersedia setelah pembayaran dikonfirmasi.
                     </div>
                 @else
                     <div style="font-size:20px;font-weight:700;">Pesanan Berhasil Dibuat!</div>
@@ -43,26 +42,18 @@
                     @endif
                 </div>
 
-                @if($order->isCredit())
-                    <div style="margin-top:16px;padding:12px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:8px;font-size:13px;color:#1d4ed8;line-height:1.6;text-align:left;">
-                        <strong style="display:block;margin-bottom:4px;">Selanjutnya:</strong>
-                        1. Dealer menerbitkan SPK.<br>
-                        2. Leasing melakukan survey customer.<br>
-                        3. Leasing menerbitkan PO berisi nominal DP.<br>
-                        4. Anda membayarkan DP ke dealer, lalu leasing membayarkan pelunasan.
-                    </div>
-                @elseif($qrContent)
+                @if($qrContent)
                     <div id="qris-countdown" style="margin:20px auto 0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--line);font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:1px;">
                         Sisa Waktu Pembayaran: <span id="qris-countdown-value">03:00</span>
                     </div>
                     <div id="qris-code" style="background:#fff;padding:16px;width:272px;min-height:272px;margin:12px auto;border-radius:12px;display:flex;align-items:center;justify-content:center;"></div>
                     <div id="payment-hint" class="muted" style="font-size:12px;line-height:1.6;">Menunggu konfirmasi pembayaran...</div>
-                @else
+                @elseif($order->status === 'unpaid')
                     <div style="margin-top:20px;color:#ef4444;font-size:13px;">{{ $qrError ?? 'QR pembayaran belum tersedia.' }}</div>
                 @endif
 
                 <div style="height:16px;"></div>
-                <a class="btn btn-primary" href="{{ route('buyer.orders.show', $order) }}" style="width:100%;padding:14px;font-size:15px;">Lihat Pesanan Saya</a>
+                <a class="btn btn-primary" href="{{ route('buyer.orders.show', ['order' => $order->order_no]) }}" style="width:100%;padding:14px;font-size:15px;">Lihat Pesanan Saya</a>
             </div>
         </div>
     </section>
@@ -76,7 +67,7 @@
             (function () {
                 var qrContent = @json($qrContent);
                 var statusUrl = @json(route('payment.ocbc.status', $order));
-                var orderUrl = @json(route('buyer.orders.show', $order));
+                var orderUrl = @json(route('buyer.orders.show', ['order' => $order->order_no]));
                 var expiresAt = @json($expiresAt ?? null);
                 var attempts = 0;
                 var expired = false;

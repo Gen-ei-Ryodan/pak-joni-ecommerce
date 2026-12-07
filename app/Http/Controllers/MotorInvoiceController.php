@@ -21,7 +21,7 @@ class MotorInvoiceController extends Controller
         abort_unless($isAdmin || (bool) $order->is_admin_verified, 403, 'Dokumen belum diverifikasi oleh admin dealer.');
 
         // Untuk order cash motor: Faktur hanya dapat diunduh setelah pelunasan berhasil
-        if (! $isAdmin && $order->isCashVehicle() && ! $order->isFullyPaid()) {
+        if (! $isAdmin && ($order->isCashVehicle() || $order->creditApplication?->usesInitialQr()) && ! $order->isFullyPaid()) {
             abort(403, 'Faktur Pembelian Sepeda Motor hanya dapat diunduh setelah pelunasan berhasil.');
         }
 

@@ -21,7 +21,9 @@ class SpkController extends Controller
 
         if (! $isAdmin) {
             // Order cash motor: SPK langsung terbit/aktif setelah pembayaran DP berhasil.
-            if ($order->isCashVehicle()) {
+            if ($order->creditApplication?->usesInitialQr()) {
+                abort_unless($order->creditApplication->initial_dp_at, 403);
+            } elseif ($order->isCashVehicle()) {
                 $canDownloadSpk = $order->isDpPaid() || $order->isFullyPaid() || $order->paid_at !== null;
                 abort_unless($canDownloadSpk, 403, 'SPK hanya dapat diunduh setelah pembayaran DP berhasil.');
             } else {

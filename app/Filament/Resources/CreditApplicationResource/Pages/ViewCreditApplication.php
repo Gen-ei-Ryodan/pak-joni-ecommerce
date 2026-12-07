@@ -8,6 +8,8 @@ use App\Filament\Resources\OrderResource;
 use App\Models\CreditApplication;
 use App\Models\CreditPayment;
 use App\Services\CreditService;
+use App\Services\CreditWorkflow;
+use Illuminate\Support\Facades\Storage;
 use Filament\Actions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -28,6 +30,10 @@ class ViewCreditApplication extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+        if ($this->record->usesInitialQr()) {
+            return $this->workflowActions();
+        }
+
         return [
             Actions\Action::make('open_order')
                 ->label('Buka Pesanan')
@@ -46,6 +52,105 @@ class ViewCreditApplication extends ViewRecord
             $this->recordPelunasanPaymentAction(),
             $this->confirmPickupAction(),
         ];
+    }
+
+    private function workflowActions(): array
+    {
+        $workflow = app(CreditWorkflow::class);
+
+        return [
+            Actions\Action::make('open_order')
+                ->label('Buka Pesanan')
+                ->url(fn (): string => OrderResource::getUrl('view', ['record' => $this->record->order])),
+            $this->workflowAction('publish_simulation', 'Kirim Simulasi', ['simulation', 'simulation_review'],
+                fn (array $data) => $workflow->publishSimulation($this->record, $data))
+                ->schema([
+                    TextInput::make('leasing_name')->label('Nama leasing')->required()->maxLength(255)
+                        ->default(fn () => $this->record->leasing_name),
+                    TextInput::make('simulation_dp')->label('DP untuk simulasi (Rp)')->numeric()->minValue(0)
+                        ->maxValue(fn () => $this->record->orderValue() - 1)
+                        ->placeholder(fn () => number_format((float) $this->record->initial_dp_amount, 0, ',', '.'))
+                        ->helperText('Kosongkan untuk memakai DP awal dari pesanan.'),
+                    TextInput::make('credit_tenor')->label('Tenor (bulan)')->integer()->minValue(1)->maxValue(120)->required()
+                        ->default(fn () => $this->record->credit_tenor),
+                    TextInput::make('annual_rate')->label('Bunga flat per tahun (%)')->numeric()->minValue(0)->maxValue(100)->required()
+                        ->default(fn () => $this->record->annual_rate),
+                    TextInput::make('additional_fees')->label('Biaya tambahan (Rp)')->numeric()->minValue(0)
+                        ->maxValue(999999999999)->required()->default(fn () => $this->record->additional_fees),
+                ]),
+            Actions\Action::make('download_credit_file')
+                ->label('Unduh Dokumen / Bukti')
+                ->visible(fn () => (bool) $this->availableFiles())
+                ->schema([Select::make('file')->label('File')->options(fn () => $this->availableFiles())->required()])
+                ->action(function (array $data) {
+                    abort_unless(CreditApplicationResource::canView($this->record), 403);
+                    abort_unless(array_key_exists($data['file'], $this->availableFiles()), 404);
+                    $path = $data['file'] === 'transfer'
+                        ? $this->record->shortfallPayment()?->proof_path
+                        : ($this->record->documents[$data['file']] ?? null);
+                    abort_unless($path && str_starts_with($path, 'credit/'.$this->record->id.'/') && Storage::disk('local')->exists($path), 404);
+
+                    return Storage::disk('local')->download($path, null, ['Cache-Control' => 'private, no-store']);
+                }),
+            $this->workflowAction('send_documents', 'Catat Dokumen Dikirim', ['credit_documents'],
+                fn () => $workflow->sendDocuments($this->record))
+                ->requiresConfirmation()
+                ->modalDescription('Konfirmasi setelah dokumen lengkap dikirim ke pihak leasing.'),
+            $this->workflowAction('approve_leasing', 'Catat Persetujuan Leasing', ['leasing_survey'],
+                fn (array $data) => $workflow->approveLeasing($this->record, $data))
+                ->schema([
+                    TextInput::make('po_number')->label('Nomor PO')->required()->maxLength(255),
+                    DatePicker::make('po_date')->label('Tanggal PO')->required(),
+                    TextInput::make('leasing_dp_amount')->label('DP dari leasing (Rp)')->numeric()->required()
+                        ->minValue(fn () => (float) $this->record->initial_dp_amount)
+                        ->maxValue(fn () => $this->record->orderValue() - 1),
+                ]),
+            $this->workflowAction('reject_leasing', 'Catat Penolakan Leasing', ['leasing_survey'],
+                fn (array $data) => $workflow->rejectLeasing($this->record, $data['notes']))
+                ->schema([Textarea::make('notes')->label('Alasan penolakan')->required()->maxLength(1000)])
+                ->color('danger'),
+            $this->workflowAction('verify_shortfall', 'Verifikasi Kekurangan DP', ['shortfall_review'],
+                fn () => $workflow->reviewShortfall($this->record, true, auth()->id()))
+                ->requiresConfirmation()
+                ->modalDescription(fn () => 'Pastikan transfer Rp '.number_format((float) $this->record->dp_shortfall_amount, 0, ',', '.').' sudah diterima.'),
+            $this->workflowAction('reject_shortfall', 'Minta Unggah Ulang Bukti', ['shortfall_review'],
+                fn () => $workflow->reviewShortfall($this->record, false, auth()->id()))->requiresConfirmation()->color('warning'),
+            $this->workflowAction('send_invoice', 'Catat Tagihan Dikirim', ['leasing_invoice'],
+                fn () => $workflow->sendInvoice($this->record))
+                ->requiresConfirmation()
+                ->modalDescription(fn () => 'Konfirmasi tagihan Rp '.number_format((float) $this->record->leasing_settlement_amount, 0, ',', '.').' sudah dikirim ke leasing.'),
+            $this->workflowAction('settle_leasing', 'Catat Pelunasan Leasing', ['leasing_settlement'],
+                fn (array $data) => $workflow->settle($this->record, $data['reference'], auth()->id()))
+                ->schema([TextInput::make('reference')->label('Referensi transfer leasing')->required()->maxLength(255)
+                    ->helperText(fn () => 'Catat setelah Rp '.number_format((float) $this->record->leasing_settlement_amount, 0, ',', '.').' diterima.')]),
+            $this->workflowAction('refund_credit', 'Catat Refund Manual', ['credit_cancelled'],
+                fn (array $data) => $workflow->confirmRefund($this->record, $data['reference']))
+                ->schema([TextInput::make('reference')->label('Referensi pengembalian DP')->required()->maxLength(255)
+                    ->helperText(fn () => 'Catat setelah Rp '.number_format((float) $this->record->initial_dp_amount, 0, ',', '.').' dikembalikan.')]),
+        ];
+    }
+
+    private function workflowAction(string $name, string $label, array $stages, callable $action): Actions\Action
+    {
+        return Actions\Action::make($name)
+            ->label($label)
+            ->visible(fn () => CreditApplicationResource::canEdit($this->record)
+                && in_array($this->record->stage, $stages, true)
+                && ! $this->record->refund_completed_at)
+            ->action(function (array $data) use ($action) {
+                abort_unless(CreditApplicationResource::canEdit($this->record), 403);
+                $this->runCreditAction(fn () => $action($data), 'Perubahan tersimpan.');
+            });
+    }
+
+    private function availableFiles(): array
+    {
+        $files = array_intersect_key(CreditApplication::DOCUMENTS, array_filter($this->record->documents ?? []));
+        if ($this->record->shortfallPayment()?->proof_path) {
+            $files['transfer'] = 'Bukti transfer kekurangan DP';
+        }
+
+        return $files;
     }
 
     protected function issueSpkAction(): Actions\Action

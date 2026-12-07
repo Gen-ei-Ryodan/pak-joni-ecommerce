@@ -175,6 +175,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/my/orders/{order:order_no}/faktur-sukucadang', \App\Http\Controllers\PartsInvoiceController::class)->name('buyer.orders.parts-invoice');
     Route::get('/my/orders/{order:order_no}/kwitansi', \App\Http\Controllers\ReceiptController::class)->name('buyer.orders.receipt');
     Route::get('/my/orders/{order:order_no}/spk', \App\Http\Controllers\SpkController::class)->name('buyer.orders.spk');
+    Route::post('/my/orders/{order:order_no}/credit/simulation', [\App\Http\Controllers\Buyer\CreditController::class, 'decide'])->name('buyer.credit.decide');
+    Route::post('/my/orders/{order:order_no}/credit/upload', [\App\Http\Controllers\Buyer\CreditController::class, 'upload'])->name('buyer.credit.upload');
     Route::post('/my/orders/{order:order_no}/confirm-received', [BuyerOrderController::class, 'confirmReceived'])->name('buyer.orders.confirmReceived');
     Route::post('/my/orders/{order:order_no}/pay-remaining', [BuyerOrderController::class, 'payRemaining'])->name('buyer.orders.payRemaining');
 

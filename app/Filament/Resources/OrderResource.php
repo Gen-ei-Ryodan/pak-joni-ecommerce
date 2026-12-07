@@ -59,6 +59,7 @@ class OrderResource extends Resource
             ->icon('heroicon-o-banknotes')
             ->color('success')
             ->visible(fn (Order $record) => (auth()->user()?->hasPermission('orders.update') ?? false)
+                && ! $record->creditApplication?->usesInitialQr()
                 && $record->hasTransferProof()
                 && ! $record->isPelunasanVerified()
                 && (float) $record->remaining_amount > 0)
@@ -67,6 +68,8 @@ class OrderResource extends Resource
             ->modalDescription('Pastikan bukti transfer sesuai dengan nominal kekurangan. Order akan ditandai lunas.')
             ->modalSubmitActionLabel('Konfirmasi Lunas')
             ->action(function (Order $record) {
+                abort_if($record->creditApplication?->usesInitialQr(), 403);
+
                 $data = [
                     'remaining_amount' => 0,
                     'payment_status' => 'paid',
@@ -304,7 +307,12 @@ class OrderResource extends Resource
                     })
                     ->icon('heroicon-o-arrow-path')
                     ->color('success')
-                    ->visible(fn (Order $record) => in_array($record->status, ['paid', 'processing', 'shipped'], true))
+                    ->visible(fn (Order $record) => match ($record->status) {
+                        'paid' => $record->canTransitionTo('processing'),
+                        'processing' => $record->canTransitionTo('shipped'),
+                        'shipped' => $record->canTransitionTo('completed'),
+                        default => false,
+                    })
                     ->requiresConfirmation()
                     ->action(function (Order $record) {
                         $service = app(OrderService::class);
@@ -321,7 +329,7 @@ class OrderResource extends Resource
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->visible(fn (Order $record) => (auth()->user()?->hasPermission('orders.cancel') ?? false)
-                        && in_array($record->status, ['unpaid', 'paid', 'processing'], true))
+                        && $record->canTransitionTo('cancelled'))
                     ->requiresConfirmation()
                     ->action(function (Order $record) {
                         app(OrderService::class)->cancelOrder($record);

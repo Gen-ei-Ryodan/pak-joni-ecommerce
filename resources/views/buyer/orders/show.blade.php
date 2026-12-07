@@ -7,7 +7,9 @@
 @endpush
 
 @section('dashboard-content')
-    @if($order->isCredit() && $order->status !== 'cancelled' && ! $order->creditApplication?->isCompleted())
+    @if($order->creditApplication?->usesInitialQr())
+        @include('buyer.orders.credit', ['credit' => $order->creditApplication])
+    @elseif($order->isCredit() && $order->status !== 'cancelled' && ! $order->creditApplication?->isCompleted())
         <div class="payment-banner">
             <div>
                 <div style="font-weight:600;font-size:14px;">Pembelian Kredit</div>
@@ -215,6 +217,10 @@
                                 </button>
                             @endif
 
+                        @elseif($order->creditApplication?->usesInitialQr())
+                            @if($order->isFullyPaid() && $order->is_admin_verified)
+                                <a class="btn btn-outline" href="{{ route('buyer.orders.motor-invoice', $order->order_no) }}">Cetak Faktur Kendaraan</a>
+                            @endif
                         @elseif($order->hasVehicle())
                             {{-- Kendaraan Kredit --}}
                             @if($order->is_admin_verified)
@@ -390,7 +396,7 @@
             </div>
 
             {{-- Timeline Kredit (khusus pembelian kredit) --}}
-            @if($order->isCredit() && $creditTimeline)
+            @if($order->isCredit() && $creditTimeline && ! $order->creditApplication?->usesInitialQr())
                 <div class="sidebar-card">
                     <div class="card-title-sm">Timeline Kredit</div>
                     @if($order->creditApplication)
@@ -489,7 +495,7 @@
 
             {{-- Action Buttons --}}
             <div class="sidebar-card" style="display:grid;gap:8px;">
-                @if($order->isCredit() && $order->status === 'unpaid')
+                @if($order->isCredit() && $order->status === 'unpaid' && ! $order->creditApplication?->usesInitialQr())
                     <div class="muted" style="font-size:13px;text-align:center;line-height:1.6;">
                         Menunggu pembayaran DP oleh customer
                         @if($order->creditApplication?->dp_amount > 0)

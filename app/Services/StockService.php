@@ -21,6 +21,7 @@ class StockService
         ?int $referenceId = null
     ): StockMutation {
         return DB::transaction(function () use ($stockable, $quantity, $type, $notes, $referenceType, $referenceId) {
+            $stockable = $stockable->newQuery()->lockForUpdate()->findOrFail($stockable->getKey());
             $previousStock = $this->getCurrentStock($stockable);
             $newStock = $previousStock + $quantity;
 

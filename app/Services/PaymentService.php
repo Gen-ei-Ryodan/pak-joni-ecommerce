@@ -201,6 +201,10 @@ class PaymentService
                 return ['success' => true, 'message' => 'Duplicate notification skipped'];
             }
 
+            if ($order->creditApplication?->usesInitialQr()) {
+                return ['success' => false, 'message' => 'Order uses OCBC QRIS'];
+            }
+
             // Store raw notification in payment payload
             $order->payment()->update([
                 'provider_reference' => $notif->transaction_id ?? $notif->order_id,
@@ -336,6 +340,10 @@ class PaymentService
         }
 
         $transactionStatus = $data['transaction_status'] ?? 'pending';
+        if ($order->creditApplication?->usesInitialQr()) {
+            return ['paid' => false, 'transaction_status' => 'pending'];
+        }
+
         $paid = in_array($transactionStatus, ['settlement', 'capture']);
 
         // If Midtrans says paid but local DB not updated yet, sync it

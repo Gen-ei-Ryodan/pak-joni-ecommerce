@@ -22,11 +22,15 @@ class ReceiptController extends Controller
 
         $type = $request->query('type', 'auto'); // 'dp', 'full', or 'auto'
 
+        if ($order->creditApplication?->usesInitialQr() && $type === 'auto' && ! $order->isFullyPaid()) {
+            $type = 'dp';
+        }
+
         if ($type === 'dp') {
             $canDownloadDp = $isAdmin || $order->isDpPaid() || $order->isFullyPaid() || $order->paid_at !== null;
             abort_unless($canDownloadDp, 403, 'Kwitansi DP hanya dapat diunduh setelah pembayaran DP berhasil.');
         } else {
-            $isPaid = $isAdmin || $order->isFullyPaid() || (! $order->isCashVehicle() && ($order->payment_status === 'paid' || $order->status === 'paid' || $order->paid_at !== null));
+            $isPaid = $isAdmin || $order->isFullyPaid() || (! $order->creditApplication?->usesInitialQr() && ! $order->isCashVehicle() && ($order->payment_status === 'paid' || $order->status === 'paid' || $order->paid_at !== null));
             abort_unless($isPaid, 403, 'Kwitansi Pelunasan hanya dapat diunduh setelah pelunasan berhasil.');
         }
 

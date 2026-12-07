@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -123,6 +124,10 @@ class OcbcPaymentService
 
         $data = $this->successfulJson($this->request('POST', $path, $body, serviceCode: '51'));
         $status = (string) ($data['latestTransactionStatus'] ?? '03');
+        $amount = $this->notificationAmount($data);
+        if ($status === '00' && $amount !== null && ! $this->amountMatches($order, $amount)) {
+            throw new RuntimeException('Nominal pembayaran OCBC tidak sesuai pesanan.');
+        }
 
         $this->applyStatus($order, $status, $data);
 
@@ -160,6 +165,19 @@ class OcbcPaymentService
         }
 
         $status = (string) ($payload['latestTransactionStatus'] ?? '07');
+        $references = $this->notificationReferences($payload, $headers);
+        $storedReferences = [$payment->provider_reference, $payment->payload['partner_reference_no'] ?? null,
+            $payment->payload['external_id'] ?? null];
+
+        if ($status === '00' && ! array_intersect($references, array_filter($storedReferences))) {
+            $verified = $this->query($order);
+
+            return [
+                'success' => $verified['paid'],
+                'message' => $verified['paid'] ? 'Payment verified by OCBC query' : 'Payment reference not confirmed',
+            ];
+        }
+
         $this->applyStatus($order, $status, $payload);
 
         return ['success' => true, 'message' => 'Notification processed'];
@@ -419,35 +437,44 @@ class OcbcPaymentService
 
     private function applyStatus(Order $order, string $status, array $payload): void
     {
-        $providerReference = $this->normalizeReference($payload['originalReferenceNo'] ?? null)
-            ?? $order->payment?->provider_reference;
+        DB::transaction(function () use ($order, $status, $payload) {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($order->payment?->status === 'success') {
+                return;
+            }
 
-        if ($status === '00' && $order->payment_status !== 'paid') {
-            $this->orderService->markAsPaid($order, [
-                'payment_method' => 'qris',
-                'payment_provider' => 'ocbc',
-                'payment_reference' => $providerReference,
-            ]);
-        }
+            $providerReference = $this->normalizeReference($payload['originalReferenceNo'] ?? null)
+                ?? $order->payment?->provider_reference;
 
-        $paymentStatus = match ($status) {
-            '00' => 'success',
-            '05', '06' => 'failed',
-            default => 'pending',
-        };
+            if ($status === '00' && $order->creditApplication?->usesInitialQr()) {
+                app(CreditWorkflow::class)->recordInitialDp($order, $providerReference);
+            } elseif ($status === '00' && $order->payment_status !== 'paid') {
+                $this->orderService->markAsPaid($order, [
+                    'payment_method' => 'qris',
+                    'payment_provider' => 'ocbc',
+                    'payment_reference' => $providerReference,
+                ]);
+            }
 
-        $order->payment()->updateOrCreate(
-            ['order_id' => $order->id],
-            [
-                'provider' => 'ocbc',
-                'provider_reference' => $providerReference,
-                'status' => $paymentStatus,
-                'payload' => array_merge($order->payment?->payload ?? [], [
-                    'last_status' => $status,
-                    'last_status_payload' => $payload,
-                ]),
-            ],
-        );
+            $paymentStatus = match ($status) {
+                '00' => 'success',
+                '05', '06' => 'failed',
+                default => 'pending',
+            };
+
+            $order->payment()->updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'provider' => 'ocbc',
+                    'provider_reference' => $providerReference,
+                    'status' => $paymentStatus,
+                    'payload' => array_merge($order->payment?->payload ?? [], [
+                        'last_status' => $status,
+                        'last_status_payload' => $payload,
+                    ]),
+                ],
+            );
+        });
     }
 
     private function request(string $method, string $path, array $body, string $serviceCode, ?string $externalId = null): Response
