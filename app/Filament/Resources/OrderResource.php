@@ -273,6 +273,27 @@ class OrderResource extends Resource
                             && (auth()->user()?->hasPermission('orders.update') ?? false))
                         ->url(fn (Order $record): string => Storage::disk('public')->url($record->transfer_proof_path))
                         ->openUrlInNewTab(),
+                    Actions\Action::make('verify_order_documents')
+                        ->label('Verifikasi Dokumen')
+                        ->icon('heroicon-o-check-badge')
+                        ->color('success')
+                        ->visible(fn (Order $record): bool => ! $record->is_admin_verified
+                            && (auth()->user()?->hasPermission('orders.update') ?? false))
+                        ->requiresConfirmation()
+                        ->modalHeading('Verifikasi Data Faktur & SPK')
+                        ->modalDescription('Pastikan nomor rangka dan nomor mesin sudah diisi serta data faktur dan SPK sudah benar.')
+                        ->action(function (Order $record): void {
+                            abort_unless(auth()->user()?->hasPermission('orders.update'), 403);
+                            $record->update([
+                                'is_admin_verified' => true,
+                                'admin_verified_at' => now(),
+                                'admin_verified_by' => auth()->id(),
+                            ]);
+                            Notification::make()
+                                ->title('Dokumen berhasil diverifikasi')
+                                ->success()
+                                ->send();
+                        }),
                     self::verifyPelunasanAction(),
                     Actions\DeleteAction::make()
                         ->label('Hapus'),
