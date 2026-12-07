@@ -262,20 +262,20 @@ class OrderResource extends Resource
                     }),
             ])
             ->actions([
-                Actions\EditAction::make()
-                    ->label('Edit'),
-                Actions\Action::make('view_transfer_proof')
-                    ->label('Lihat Bukti Transfer')
-                    ->icon('heroicon-o-eye')
-                    ->color('info')
-                    ->visible(fn (Order $record): bool => $record->hasTransferProof()
-                        && (auth()->user()?->hasPermission('orders.update') ?? false))
-                    ->url(fn (Order $record): string => Storage::disk('public')->url($record->transfer_proof_path))
-                    ->openUrlInNewTab(),
-                self::verifyPelunasanAction(),
-                Actions\DeleteAction::make()
-                    ->label('Delete'),
                 Actions\ActionGroup::make([
+                    Actions\EditAction::make()
+                        ->label('Edit'),
+                    Actions\Action::make('view_transfer_proof')
+                        ->label('Lihat Bukti Transfer')
+                        ->icon('heroicon-o-eye')
+                        ->color('info')
+                        ->visible(fn (Order $record): bool => $record->hasTransferProof()
+                            && (auth()->user()?->hasPermission('orders.update') ?? false))
+                        ->url(fn (Order $record): string => Storage::disk('public')->url($record->transfer_proof_path))
+                        ->openUrlInNewTab(),
+                    self::verifyPelunasanAction(),
+                    Actions\DeleteAction::make()
+                        ->label('Hapus'),
                     Actions\Action::make('print_motor_invoice')
                         ->label('Cetak Faktur Motor')
                         ->icon('heroicon-o-document-arrow-down')
@@ -300,13 +300,7 @@ class OrderResource extends Resource
                         ->visible(fn (Order $record) => $record->isFullyPaid() || $record->status === 'completed')
                         ->url(fn (Order $record): string => route('admin.orders.receipt', ['order' => $record, 'type' => 'lns']))
                         ->openUrlInNewTab(),
-                ])
-                    ->label('Cetak')
-                    ->icon('heroicon-o-printer')
-                    ->color('info')
-                    ->button()
-                    ->visible(fn (): bool => auth()->user()?->hasPermission('orders.print') ?? false),
-                Actions\Action::make('process_stage')
+                    Actions\Action::make('process_stage')
                     ->label(fn (Order $record) => match ($record->status) {
                         'paid' => 'Proses Pesanan',
                         'processing' => $record->isDealerPickup() ? 'Siap Diambil' : 'Kirim Pesanan',
@@ -332,7 +326,7 @@ class OrderResource extends Resource
                             $service->markAsCompleted($record);
                         }
                     }),
-                Actions\Action::make('cancel')
+                    Actions\Action::make('cancel')
                     ->label('Cancel')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
@@ -342,6 +336,12 @@ class OrderResource extends Resource
                     ->action(function (Order $record) {
                         app(OrderService::class)->cancelOrder($record);
                     }),
+            ])
+                ->label('Aksi')
+                ->icon('heroicon-m-ellipsis-vertical')
+                ->color('gray')
+                ->button()
+                ->dropdownPlacement('bottom-end'),
             ])
             ->bulkActions([]);
     }
