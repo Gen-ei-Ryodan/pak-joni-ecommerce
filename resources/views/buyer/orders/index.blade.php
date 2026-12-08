@@ -24,7 +24,7 @@
 
     <div style="height:12px;"></div>
 
-    <div style="overflow:auto;">
+    <div class="orders-table-wrap" role="region" aria-label="Daftar pesanan" tabindex="0">
         <table style="width:100%;border-collapse:collapse;min-width:700px;">
             <thead>
                 <tr style="text-align:left;color:var(--muted);font-size:12px;">

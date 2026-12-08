@@ -78,8 +78,73 @@
   .dash-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .kpi {
     grid-template-columns: 1fr;
   }
+}
+
+/* Keep the account menu independent from the store's mobile navigation. */
+.account-menu {
+  display: none;
+  margin-bottom: 14px;
+}
+
+.account-menu summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.account-menu summary::-webkit-details-marker { display: none; }
+
+.account-menu summary::after {
+  content: '';
+  width: 18px;
+  height: 12px;
+  border-top: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  box-shadow: 0 4px 0 -3px currentColor;
+}
+
+.account-menu[open] summary { margin-bottom: 8px; }
+
+.account-menu-links {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.account-menu-links a {
+  display: block;
+  padding: 11px 12px;
+  border-radius: 7px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.account-menu-links a.active {
+  background: rgba(217,180,111,.1);
+  color: var(--accent);
+}
+
+.orders-table-wrap { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
+.orders-table-wrap table { min-width: 700px; }
+
+@media (max-width: 900px) {
+  .account-menu { display: block; }
+  .sidebar { display: none; }
+  .content { min-width: 0; padding: 16px; }
 }
