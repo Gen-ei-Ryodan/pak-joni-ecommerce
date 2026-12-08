@@ -36,6 +36,11 @@
         <script src="https://unpkg.com/lenis@1.2.3/dist/lenis.min.js"></script>
 
         <style>
+            .navbar .mobile-account-link {display:none}
+            @media (max-width:960px) {
+                .navbar .mobile-account-link {display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
+                #pwa-install-banner {width:min(440px,92vw);box-sizing:border-box;bottom:max(12px,env(safe-area-inset-bottom))!important;border-radius:16px!important}
+            }
             @keyframes curtainDown {
                 from { transform: translateY(0); }
                 to { transform: translateY(100%); }
@@ -61,6 +66,9 @@
 
                     <nav class="nav-links" data-nav-menu>
                         <a href="{{ route('buyer.home') }}">Beranda</a>
+                        @auth
+                            <a class="mobile-account-link" href="{{ route('buyer.orders.index') }}">Pesanan saya</a>
+                        @endauth
 
                         @php
                             use App\Models\CategoryType;
@@ -134,6 +142,9 @@
                     </nav>
 
                     <div class="nav-cta">
+                        <a class="mobile-account-link nav-icon-btn" href="{{ auth()->check() ? route('buyer.profile.edit') : route('auth.login') }}" aria-label="Akun saya">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                        </a>
                         <button class="nav-icon-btn" aria-label="Search" data-search-toggle>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
@@ -255,8 +266,8 @@
         <div id="pwa-install-banner" style="display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; background: #1f2937; color: #fff; padding: 12px 20px; border-radius: 9999px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); align-items: center; gap: 12px; font-size: 14px; max-width: 90vw;">
             <img src="/images/pwa-icon-192.png" alt="Logo" style="width: 28px; height: 28px; border-radius: 6px;">
             <span>Pasang aplikasi <strong>Jomoto</strong> di layar utama Anda!</span>
-            <button onclick="triggerPwaInstall()" style="background: #b91c1c; color: #fff; border: none; padding: 6px 14px; border-radius: 9999px; font-weight: 600; cursor: pointer;">Install</button>
-            <button onclick="dismissPwaInstall()" style="background: transparent; color: #9ca3af; border: none; font-size: 18px; cursor: pointer; line-height: 1;">&times;</button>
+            <button onclick="triggerPwaInstall()" style="background: #b91c1c; color: #fff; border: none; padding: 6px 14px; border-radius: 9999px; font-weight: 600; cursor: pointer;">Pasang</button>
+            <button aria-label="Tutup pemberitahuan instalasi" onclick="dismissPwaInstall()" style="background: transparent; color: #9ca3af; border: none; font-size: 18px; cursor: pointer; line-height: 1;">&times;</button>
         </div>
 
         <script src="{{ asset('assets/js/app.js') }}" defer></script>
@@ -372,13 +383,19 @@
 
         // PWA Install Prompt Banner
         var deferredPrompt = null;
+        var banner = document.getElementById('pwa-install-banner');
+        function showInstallBanner() {
+            if (!window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone && !sessionStorage.getItem('install-dismissed')) {
+                banner.style.display = 'flex';
+            }
+        }
+        if (window.matchMedia('(max-width: 960px)').matches) showInstallBanner();
+        window.addEventListener('appinstalled', dismissPwaInstall);
         window.addEventListener('beforeinstallprompt', function(e) {
             e.preventDefault();
             deferredPrompt = e;
             var installBanner = document.getElementById('pwa-install-banner');
-            if (installBanner && !localStorage.getItem('pwa-dismissed')) {
-                installBanner.style.display = 'flex';
-            }
+            showInstallBanner();
         });
 
         function triggerPwaInstall() {
@@ -392,13 +409,18 @@
                     deferredPrompt = null;
                     if (installBanner) installBanner.style.display = 'none';
                 });
+            } else {
+                banner.querySelector('span').textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
+                    ? 'Di Safari, pilih Bagikan lalu Tambah ke Layar Utama.'
+                    : 'Buka menu browser lalu pilih Instal aplikasi atau Tambahkan ke layar utama jika tersedia.';
+                banner.querySelector('button').hidden = true;
             }
         }
 
         function dismissPwaInstall() {
             var installBanner = document.getElementById('pwa-install-banner');
             if (installBanner) installBanner.style.display = 'none';
-            localStorage.setItem('pwa-dismissed', '1');
+            sessionStorage.setItem('install-dismissed', '1');
         }
 
         // Push Notification Helper
