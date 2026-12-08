@@ -24,8 +24,12 @@
 
     <div style="height:12px;"></div>
 
-    <div class="orders-table-wrap" role="region" aria-label="Daftar pesanan" tabindex="0">
-        <table style="width:100%;border-collapse:collapse;min-width:700px;">
+    @if ($orders->isNotEmpty())
+        <p class="orders-table-hint">Geser tabel untuk melihat kolom lainnya.</p>
+    @endif
+
+    <div data-lenis-prevent class="orders-table-wrap" role="region" aria-label="Daftar pesanan" tabindex="0">
+        <table style="width:100%;border-collapse:collapse;">
             <thead>
                 <tr style="text-align:left;color:var(--muted);font-size:12px;">
                     <th style="padding:10px;">Invoice</th>
