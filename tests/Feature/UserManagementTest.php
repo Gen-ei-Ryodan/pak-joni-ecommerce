@@ -49,6 +49,11 @@ class UserManagementTest extends TestCase
     public function test_user_registration_records_login_tracking(): void
     {
         $response = $this->post('/register', [
+            'phone' => '081234567890',
+            'address_line1' => 'Jl. Mawar 10',
+            'city' => 'Surabaya',
+            'province' => 'Jawa Timur',
+            'postal_code' => '60111',
             'name' => 'Budi Santoso',
             'email' => 'budi@test.com',
             'password' => 'Password123!',

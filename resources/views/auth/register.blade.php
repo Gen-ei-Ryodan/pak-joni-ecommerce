@@ -6,7 +6,7 @@
     <div class="auth-wrap">
         <div class="auth-card">
             <div class="auth-title">Register</div>
-            <div class="auth-subtitle">Buat akun pembeli untuk mulai berbelanja.</div>
+            <div class="auth-subtitle">Satu akun untuk Jomoto Center dan layanan bengkel.</div>
 
             @if ($errors->any())
                 <div class="alert alert-danger">
@@ -25,6 +25,14 @@
                     <label for="name">Nama</label>
                     <input id="name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" required>
                 </div>
+
+                @foreach(['address_line1' => 'Alamat lengkap', 'city' => 'Kota / Kabupaten', 'province' => 'Provinsi', 'postal_code' => 'Kode pos', 'phone' => 'Nomor telepon'] as $key => $label)
+                    <div class="field">
+                        <label for="{{ $key }}">{{ $label }}</label>
+                        <input id="{{ $key }}" name="{{ $key }}" type="{{ $key === 'phone' ? 'tel' : 'text' }}"
+                               value="{{ old($key) }}" required maxlength="{{ $key === 'phone' ? 32 : ($key === 'postal_code' ? 16 : 255) }}">
+                    </div>
+                @endforeach
 
                 <div class="field">
                     <label for="email">Email</label>

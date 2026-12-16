@@ -134,6 +134,7 @@ Route::middleware(['guest', 'throttle:auth'])->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', LogoutController::class)->name('auth.logout');
+    Route::view('/register/destination', 'auth.destination')->name('registration.destination');
     Route::get('/dashboard', DashboardController::class)->name('buyer.dashboard');
     Route::get('/profile', [\App\Http\Controllers\Buyer\ProfileController::class, 'edit'])->name('buyer.profile.edit');
     Route::put('/profile', [\App\Http\Controllers\Buyer\ProfileController::class, 'update'])->name('buyer.profile.update');
