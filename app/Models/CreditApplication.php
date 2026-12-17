@@ -263,6 +263,10 @@ class CreditApplication extends Model
     {
         $order = $this->order;
 
+        if (! $order) {
+            return 0;
+        }
+
         return $this->usesInitialQr()
             ? Order::roundToNearestThousand((float) $order->subtotal + (float) $order->shipping_cost - (float) $order->discount_amount)
             : (float) $order?->total;

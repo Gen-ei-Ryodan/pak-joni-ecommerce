@@ -30,6 +30,10 @@ class ViewCreditApplication extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+        if (! $this->record->order) {
+            return [];
+        }
+
         if ($this->record->usesInitialQr()) {
             return $this->workflowActions();
         }

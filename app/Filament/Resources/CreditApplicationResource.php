@@ -120,6 +120,10 @@ class CreditApplicationResource extends Resource
     {
         return $schema
             ->schema([
+                Section::make('Pesanan terkait tidak ditemukan')
+                    ->description('Pesanan terkait sudah tidak tersedia. Hubungi admin untuk memeriksa data pengajuan ini.')
+                    ->visible(fn (CreditApplication $record): bool => ! $record->order)
+                    ->schema([]),
                 Section::make('Informasi Pengajuan')
                     ->schema([
                         Grid::make(3)
@@ -164,7 +168,8 @@ class CreditApplicationResource extends Resource
                                 Infolists\Components\TextEntry::make('order.user.name')
                                     ->label('Customer'),
                                 Infolists\Components\TextEntry::make('order_value')
-                                    ->state(fn (CreditApplication $record) => $record->orderValue())
+                                    ->state(fn (CreditApplication $record) => $record->order ? $record->orderValue() : null)
+                                    ->placeholder('Pesanan tidak tersedia')
                                     ->label('Total Pesanan')
                                     ->money('IDR'),
                             ]),
@@ -192,7 +197,9 @@ class CreditApplicationResource extends Resource
                                     ->state(fn (CreditApplication $record): string => 'Rp '.number_format($record->totalPaid(), 0, ',', '.')),
                                 Infolists\Components\TextEntry::make('sisa_amount')
                                     ->label('Sisa Belum Dibayar')
-                                    ->state(fn (CreditApplication $record): string => 'Rp '.number_format($record->sisaAmount(), 0, ',', '.')),
+                                    ->state(fn (CreditApplication $record): string => $record->order
+                                        ? 'Rp '.number_format($record->sisaAmount(), 0, ',', '.')
+                                        : 'Pesanan tidak tersedia'),
                             ]),
                     ]),
 
