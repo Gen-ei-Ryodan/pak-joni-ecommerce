@@ -61,7 +61,9 @@ class CreditApplicationResource extends Resource
                     ->searchable()
                     ->copyable()
                     ->sortable()
-                    ->description(fn (CreditApplication $record): string => 'Order '.$record->order?->order_no),
+                    ->description(fn (CreditApplication $record): string => $record->order
+                        ? 'Order '.$record->order->order_no
+                        : 'Pesanan sudah dihapus'),
 
                 Tables\Columns\TextColumn::make('order.user.name')
                     ->label('Customer')

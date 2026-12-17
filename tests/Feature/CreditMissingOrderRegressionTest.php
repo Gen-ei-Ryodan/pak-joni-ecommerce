@@ -24,8 +24,19 @@ class CreditMissingOrderRegressionTest extends TestCase
             'stage' => 'credit_documents',
             'initial_dp_amount' => 500000,
         ]);
+        $legacyCredit = CreditApplication::create([
+            'order_id' => 99998,
+            'application_no' => 'KRT-LEGACY',
+            'status' => CreditApplication::STATUS_IN_PROGRESS,
+            'stage' => 'spk',
+            'initial_dp_amount' => 0,
+        ]);
         $admin = User::factory()->create(['role' => 'admin']);
         Livewire::actingAs($admin)->test(ViewCreditApplication::class, ['record' => $credit->getKey()])
+            ->assertSuccessful()
+            ->assertSee('Pesanan terkait tidak ditemukan')
+            ->assertSee('Pesanan tidak tersedia');
+        Livewire::actingAs($admin)->test(ViewCreditApplication::class, ['record' => $legacyCredit->getKey()])
             ->assertSuccessful()
             ->assertSee('Pesanan terkait tidak ditemukan');
     }
