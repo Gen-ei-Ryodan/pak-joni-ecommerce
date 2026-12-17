@@ -114,6 +114,11 @@ class CreditApplicationResource extends Resource
             ])
             ->actions([
                 Actions\ViewAction::make()->label('Buka Pengajuan'),
+                Actions\DeleteAction::make()
+                    ->label('Hapus')
+                    ->modalHeading('Hapus pengajuan kredit?')
+                    ->modalDescription('Pengajuan dan catatan pembayaran kredit akan dihapus. Pesanan terkait tetap tersimpan.')
+                    ->modalSubmitActionLabel('Hapus pengajuan'),
             ])
             ->bulkActions([]);
     }
