@@ -259,6 +259,7 @@ class OcbcPaymentTest extends TestCase
 
     public function test_notify_matches_when_reference_differs_by_two_digits(): void
     {
+        $this->fakeOcbc('00');
         $order = $this->makeOrder(500000, 'NTF03');
         Payment::create([
             'order_id' => $order->id,
@@ -284,6 +285,7 @@ class OcbcPaymentTest extends TestCase
 
     public function test_notify_falls_back_to_merchant_and_terminal(): void
     {
+        $this->fakeOcbc('00');
         $order = $this->makeOrder(500000, 'NTF04');
         Payment::create([
             'order_id' => $order->id,
@@ -425,7 +427,18 @@ class OcbcPaymentTest extends TestCase
         ]);
     }
 
-    private function fakeOcbc(): void
+    public function test_workshop_qr_and_verified_query(): void
+    {
+        $this->fakeOcbc('00');
+        $service = app(OcbcPaymentService::class);
+        $qr = $service->workshopQr(['op'=>'generate','partner'=>'26092800000000011234','amount'=>500000]);
+        $this->assertSame('506511669694',$qr['reference']);
+        $this->assertTrue($service->workshopQr(['op'=>'query','amount'=>500000]+$qr)['paid']);
+        $this->expectException(\RuntimeException::class);
+        $service->workshopQr(['op'=>'query','amount'=>1]+$qr);
+    }
+
+    private function fakeOcbc(string $status='03'): void
     {
         config([
             'services.ocbc.base_url' => 'https://tst.yokke.co.id:7778',
@@ -454,7 +467,7 @@ class OcbcPaymentTest extends TestCase
                 'responseCode' => '2005100',
                 'responseMessage' => 'Successful',
                 'originalReferenceNo' => '506511669694',
-                'latestTransactionStatus' => '03',
+                'latestTransactionStatus' => $status,
                 'transactionStatusDesc' => 'Pending',
                 'amount' => ['value' => '500000.00', 'currency' => 'IDR'],
             ]),

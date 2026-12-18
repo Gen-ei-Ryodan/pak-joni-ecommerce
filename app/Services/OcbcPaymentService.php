@@ -24,6 +24,53 @@ class OcbcPaymentService
         protected OrderService $orderService,
     ) {}
 
+    public function workshopQr(array $input): array
+    {
+        return $this->merchantQr($input);
+    }
+
+    public function merchantQr(array $input): array
+    {
+        $info = ['memberBank' => $this->memberBank()];
+        if ($input['op'] === 'generate') {
+            $external = $this->externalId();
+            $body = [
+                'merchantId' => $this->merchantId(),
+                'terminalId' => $this->required('terminal_id'),
+                'partnerReferenceNo' => $input['partner'],
+                'amount' => ['value' => number_format($input['amount'], 2, '.', ''), 'currency' => 'IDR'],
+                'additionalInfo' => $info,
+            ];
+            $data = $this->successfulJson($this->request('POST', '/v2.0/qr/qr-mpm-generate', $body, '47', $external));
+            if (($data['responseCode'] ?? '') !== '2004700' || empty($data['qrContent']) || empty($data['referenceNo'])
+                || ($data['partnerReferenceNo'] ?? $input['partner']) !== $input['partner']) {
+                throw new RuntimeException('QR Bengkel tidak valid.');
+            }
+
+            return ['qr' => $data['qrContent'], 'reference' => $data['referenceNo'], 'external' => $external, 'date' => now()->format('Ymd')];
+        }
+        if ($input['op'] !== 'query') {
+            throw new RuntimeException('Operasi tidak valid.');
+        }
+        $body = [
+            'originalReferenceNo' => $input['reference'],
+            'originalExternalId' => $input['external'],
+            'serviceCode' => '47',
+            'merchantId' => $this->merchantId(),
+            'additionalInfo' => $info + ['originalTransactionDate' => $input['date'], 'terminalId' => $this->required('terminal_id')],
+        ];
+        $data = $this->successfulJson($this->request('POST', '/v3.0/qr/qr-mpm-query', $body, '51'));
+        $paid = ($data['latestTransactionStatus'] ?? '') === '00';
+        if ($paid && (($data['responseCode'] ?? '') !== '2005100'
+            || (string) ($data['originalReferenceNo'] ?? '') !== $input['reference']
+            || ($data['amount']['currency'] ?? 'IDR') !== 'IDR'
+            || $this->notificationAmount($data) !== (float) $input['amount'])) {
+            throw new RuntimeException('Konfirmasi QR Bengkel tidak sesuai.');
+        }
+
+        return ['paid' => $paid];
+    }
+
     public function generateQr(Order $order): array
     {
         $payment = $order->payment()->firstOrCreate(
@@ -142,6 +189,34 @@ class OcbcPaymentService
     {
         if (! $this->verifyNotification($payload, $headers)) {
             return ['success' => false, 'message' => 'Invalid signature'];
+        }
+
+        $creditResult = app(CreditShortfallPaymentService::class)->notification(
+            $this->notificationReferences($payload, []),
+            $this->notificationAmount($payload),
+            data_get($payload, 'amount.currency', 'IDR'),
+            (string) ($payload['latestTransactionStatus'] ?? ''),
+        );
+        if ($creditResult !== null) {
+            return ['success' => $creditResult, 'message' => $creditResult ? 'Credit payment verified' : 'Credit payment not confirmed'];
+        }
+
+        $bridge = dirname(base_path()).'/bengkel.jomotocenter.com_app/scripts/workshop-qr.php';
+        if (is_file($bridge) && ! app()->runningUnitTests()) {
+            $refs = array_values($this->notificationReferences($payload, []));
+            if ($refs) {
+                $process = new \Symfony\Component\Process\Process(['/usr/bin/env', '-i', 'PATH=/usr/local/bin:/usr/bin:/bin', '/usr/local/bin/php', $bridge, 'notify']);
+                $process->setInput(json_encode(['refs' => $refs, 'amount' => $this->notificationAmount($payload),
+                    'currency' => data_get($payload, 'amount.currency', 'IDR'), 'status' => $payload['latestTransactionStatus'] ?? ''], JSON_THROW_ON_ERROR));
+                $process->setTimeout(10);
+                $process->run();
+                if ($process->isSuccessful() && trim($process->getOutput()) === 'accepted') {
+                    return ['success' => true, 'message' => 'Workshop notification processed'];
+                }
+                if (trim($process->getOutput()) === 'rejected' || preg_grep('/^99[0-9]{18}$/D', $refs)) {
+                    return ['success' => false, 'message' => 'Workshop payment not confirmed'];
+                }
+            }
         }
 
         $payment = $this->findPayment($payload, $headers);

@@ -22,7 +22,8 @@ class ReceiptController extends Controller
 
         $type = $request->query('type', 'auto'); // 'dp', 'full', or 'auto'
 
-        if ($order->creditApplication?->usesInitialQr() && $type === 'auto' && ! $order->isFullyPaid()) {
+        if (! $isAdmin && $order->creditApplication?->usesInitialQr()) {
+            abort_unless(in_array($type, ['auto', 'dp'], true), 403);
             $type = 'dp';
         }
 

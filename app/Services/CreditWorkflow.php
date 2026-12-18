@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\CreditException;
 use App\Models\CreditApplication;
+use App\Models\CreditPaymentQrAttempt;
 use App\Models\Order;
 use App\Models\StockMutation;
 use Closure;
@@ -63,6 +64,7 @@ class CreditWorkflow
                 'additional_fees' => $data['additional_fees'],
                 'monthly_installment' => $monthly,
                 'simulation_revision' => $app->simulation_revision + 1,
+                'simulation_published_at' => now(),
                 'stage' => 'simulation_review',
             ])->save();
         });
@@ -108,11 +110,49 @@ class CreditWorkflow
     public function sendDocuments(CreditApplication $app): void
     {
         $this->locked($app, function (CreditApplication $app) {
-            $this->expect($app, 'credit_documents');
+            $this->expect($app, 'documents_submitted');
             if (! $app->hasRequiredDocuments()) {
                 throw new CreditException('Dokumen customer belum lengkap.');
             }
             $app->forceFill(['documents_sent_at' => now(), 'stage' => 'leasing_survey'])->save();
+        });
+    }
+
+    public function submitDocuments(CreditApplication $app): void
+    {
+        $this->locked($app, function (CreditApplication $app) {
+            $this->expect($app, 'credit_documents');
+            if (! $app->hasRequiredDocuments()) {
+                throw new CreditException('Dokumen customer belum lengkap.');
+            }
+            $app->forceFill(['documents_submitted_at' => now(), 'stage' => 'documents_submitted'])->save();
+        });
+    }
+
+    public function confirmShortfall(CreditPaymentQrAttempt $attempt): void
+    {
+        $this->locked($attempt->creditApplication, function (CreditApplication $app, Order $order) use ($attempt) {
+            $attempt = CreditPaymentQrAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            if ($attempt->paid_at) {
+                return;
+            }
+            if ((float) $attempt->amount !== (float) $app->dp_shortfall_amount) {
+                throw new CreditException('Nominal kekurangan DP tidak sesuai.');
+            }
+            if ($app->shortfall_paid_at) {
+                $attempt->update(['paid_at' => now()]);
+                \Illuminate\Support\Facades\Log::warning('Duplicate credit shortfall payment received', [
+                    'credit_application_id' => $app->id, 'attempt_id' => $attempt->id,
+                ]);
+                return;
+            }
+            $this->expect($app, 'dp_shortfall');
+            $this->payment($app, 'dp_shortfall', (float) $attempt->amount, [
+                'method' => 'qris', 'reference' => $attempt->reference, 'paid_at' => now(),
+            ]);
+            $attempt->update(['paid_at' => now()]);
+            $order->update(['remaining_amount' => $app->leasing_settlement_amount]);
+            $app->forceFill(['shortfall_paid_at' => now(), 'stage' => 'leasing_invoice'])->save();
         });
     }
 

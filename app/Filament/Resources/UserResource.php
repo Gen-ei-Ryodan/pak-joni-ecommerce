@@ -21,7 +21,12 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
-    use HasModulePermissions;
+    use HasModulePermissions {
+        canCreate as private permittedCreate;
+        canEdit as private permittedEdit;
+        canDelete as private permittedDelete;
+        canDeleteAny as private permittedDeleteAny;
+    }
 
     protected static string $permissionModule = 'users';
 
@@ -38,6 +43,26 @@ class UserResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Sales';
 
     protected static ?int $navigationSort = 3;
+
+    public static function canCreate(): bool
+    {
+        return ! config('auth.global_accounts') && static::permittedCreate();
+    }
+
+    public static function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return ! config('auth.global_accounts') && static::permittedEdit($record);
+    }
+
+    public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return ! config('auth.global_accounts') && static::permittedDelete($record);
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return ! config('auth.global_accounts') && static::permittedDeleteAny();
+    }
 
     public static function shouldRegisterNavigation(): bool
     {

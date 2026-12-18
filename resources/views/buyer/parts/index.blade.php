@@ -115,9 +115,9 @@
                                 </div>
                             @endif
                             @if($p->defaultVariant)
-                                <div class="price">Rp {{ number_format($p->defaultVariant->price, 0, ',', '.') }}</div>
+                                <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $p->id, (float) $p->defaultVariant->price), 0, ',', '.') }}</div>
                             @elseif($p->base_price)
-                                <div class="price">Rp {{ number_format($p->base_price, 0, ',', '.') }}</div>
+                                <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $p->id, (float) $p->base_price), 0, ',', '.') }}</div>
                             @endif
                             @if($p->stock_status === 'indent')
                                 <span class="stock-badge indent">Indent</span>

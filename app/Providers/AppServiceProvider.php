@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
+use App\Auth\GlobalPasswordResetProvider;
+use App\Auth\GlobalUserProvider;
+use Illuminate\Support\Facades\Auth;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Auth::provider('jomoto_global', fn ($app, array $config) => new GlobalUserProvider($app['hash'], $config['model']));
+        Auth::provider('jomoto_global_reset', fn ($app, array $config) => new GlobalPasswordResetProvider($app['hash'], $config['model']));
+
         Paginator::defaultView('pagination.simple-dark');
 
         $livewireTmp = Storage::disk('local')->path('livewire-tmp');

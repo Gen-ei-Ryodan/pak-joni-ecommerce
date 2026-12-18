@@ -152,7 +152,7 @@
                                     <div class="card-title">{{ $item->name }}</div>
                                 </a>
                                 @if($item->price)
-                                    <div class="price">Rp {{ number_format($item->price, 0, ',', '.') }}</div>
+                                    <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price), 0, ',', '.') }}</div>
                                 @endif
                             </div>
                             <div class="card-actions">
@@ -206,7 +206,7 @@
                                 @endif
                                 <div class="card-title">{{ $p->name }}</div>
                                 @if($displayPrice > 0)
-                                    <div class="price">Rp {{ number_format($displayPrice, 0, ',', '.') }}</div>
+                                    <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor($isItemModel ? 'item' : 'part', $p->id, (float) $displayPrice), 0, ',', '.') }}</div>
                                 @endif
                                 @if($partCode)
                                     <div class="card-sku">Part No / SKU: {{ $partCode }}</div>

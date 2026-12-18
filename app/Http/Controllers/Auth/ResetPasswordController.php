@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\GlobalUserProvider;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class ResetPasswordController extends Controller
@@ -29,9 +31,24 @@ class ResetPasswordController extends Controller
         $status = Password::reset(
             $validated,
             function ($user) use ($validated) {
-                $user->forceFill([
-                    'password' => Hash::make($validated['password']),
-                ])->save();
+                $hash = Hash::make($validated['password']);
+
+                if (config('auth.global_accounts')) {
+                    $updated = GlobalUserProvider::accounts()
+                        ->where('center_user_id', $user->id)
+                        ->where('email', mb_strtolower($validated['email']))
+                        ->where('active', true)
+                        ->whereNotNull('center_role')
+                        ->update(['password_hash' => $hash]);
+
+                    if (! $updated) {
+                        throw ValidationException::withMessages(['email' => __(Password::INVALID_USER)]);
+                    }
+
+                    return;
+                }
+
+                $user->forceFill(['password' => $hash])->save();
             }
         );
 

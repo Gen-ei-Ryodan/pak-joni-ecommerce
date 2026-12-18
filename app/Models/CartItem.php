@@ -27,6 +27,17 @@ class CartItem extends Model
         ];
     }
 
+    public function refreshPromotionPrice(): void
+    {
+        if ($this->itemable_type === ItemColor::class && $this->itemable?->item) {
+            $item = $this->itemable->item;
+            $this->price_snapshot = ProductPromotion::priceFor('item', $item->id, (float) $item->price, (float) $this->price_snapshot);
+        } elseif ($this->itemable_type === PartVariant::class && $this->itemable?->part) {
+            $variant = $this->itemable;
+            $this->price_snapshot = ProductPromotion::priceFor('part', $variant->part_id, (float) $variant->price, (float) $this->price_snapshot);
+        }
+    }
+
     public function cart(): BelongsTo
     {
         return $this->belongsTo(Cart::class);

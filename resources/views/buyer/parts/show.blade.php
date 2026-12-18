@@ -56,7 +56,7 @@
 
                     @php $defaultVariant = $part->defaultVariant ?? $part->variants->first(); @endphp
                     @if($defaultVariant)
-                        <div class="part-price">Rp {{ number_format($defaultVariant->price, 0, ',', '.') }}</div>
+                        <div class="part-price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $part->id, (float) $defaultVariant->price), 0, ',', '.') }}</div>
                     @endif
 
                     @if($part->short_description)
@@ -71,14 +71,14 @@
                                 @foreach($part->variants as $v)
                                     <button type="button" class="variant-btn {{ $v->is_default ? 'active' : '' }}"
                                         data-variant-id="{{ $v->id }}"
-                                        data-price="{{ $v->price }}"
+                                        data-price="{{ \App\Models\ProductPromotion::priceFor('part', $part->id, (float) $v->price) }}"
                                         data-stock="{{ $v->stock }}"
                                         onclick="document.querySelectorAll('.variant-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active');document.querySelector('[data-variant-id]').value=this.dataset.variantId;document.querySelector('[data-price-view]').textContent='Rp '+parseInt(this.dataset.price).toLocaleString('id-ID');var qty=document.querySelector('[data-qty]');var warn=document.querySelector('[data-stock-warn]');warn.style.display=parseInt(this.dataset.stock)<10?'block':'none';warn.textContent='Stok tersedia: '+this.dataset.stock;document.querySelector('[data-stock-info]').textContent='Stok: '+this.dataset.stock;">
                                         {{ $v->name }} <span class="variant-stock-hint">{{ $v->stock > 0 ? '('.$v->stock.')' : '(Indent)' }}</span>
                                     </button>
                                 @endforeach
                             </div>
-                            <div class="price" data-price-view style="margin-top:8px;font-size:18px;font-weight:700;">Rp {{ number_format($defaultVariant->price, 0, ',', '.') }}</div>
+                            <div class="price" data-price-view style="margin-top:8px;font-size:18px;font-weight:700;">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $part->id, (float) $defaultVariant->price), 0, ',', '.') }}</div>
                             <div style="font-size:13px;color:var(--muted);margin-top:4px;" data-stock-info>Stok: {{ $defaultVariant->stock }}</div>
                         </div>
 
@@ -342,7 +342,7 @@
                                     @endif
                                     <div class="card-title">{{ $rp->name }}</div>
                                     @if($rp->defaultVariant)
-                                        <div class="price">Rp {{ number_format($rp->defaultVariant->price, 0, ',', '.') }}</div>
+                                        <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $rp->id, (float) $rp->defaultVariant->price), 0, ',', '.') }}</div>
                                     @endif
                                 </div>
                             </a>

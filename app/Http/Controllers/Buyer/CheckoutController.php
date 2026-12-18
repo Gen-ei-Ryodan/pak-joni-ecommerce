@@ -871,6 +871,10 @@ $result = DB::transaction(function () use ($request, $cart, $address, $shipping,
             }
         }
 
+        foreach ($cart->items as $cartItem) {
+            $cartItem->refreshPromotionPrice();
+        }
+
         $selectedIds = $request->session()->get('checkout.selected_ids', []);
 
         if (! empty($selectedIds)) {

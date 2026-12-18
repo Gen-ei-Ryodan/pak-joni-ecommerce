@@ -35,7 +35,7 @@
                                 <div class="card-title">{{ $item->name }}</div>
                             </a>
                             @if($item->price)
-                                <div class="price">Rp {{ number_format($item->price, 0, ',', '.') }}</div>
+                                <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price), 0, ',', '.') }}</div>
                             @endif
                             <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
                                 @if($item->stock_status === 'ready')

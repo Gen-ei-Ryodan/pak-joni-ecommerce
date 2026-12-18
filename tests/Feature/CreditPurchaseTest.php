@@ -44,6 +44,33 @@ class CreditPurchaseTest extends TestCase
         $this->actingAs($this->buyer())->get($url)->assertForbidden();
     }
 
+    public function test_only_current_credit_step_is_shown(): void
+    {
+        $order = $this->placeCreditOrder($this->buyer());
+        $url = '/my/orders/'.$order->order_no;
+        foreach ([
+            'initial_dp' => 'Bayar DP via QRIS OCBC',
+            'simulation' => 'DP awal sudah kami terima',
+            'simulation_review' => 'Setujui Simulasi',
+            'credit_documents' => 'Silakan lengkapi dan unggah',
+            'leasing_survey' => 'Dokumen Anda telah diajukan',
+            'dp_shortfall' => 'Nominal kekurangan DP',
+            'shortfall_review' => 'sedang menunggu verifikasi',
+            'leasing_invoice' => 'Dealer akan mengajukan',
+            'leasing_settlement' => 'menunggu pelunasan',
+            'credit_cancelled' => 'Pengajuan dibatalkan',
+        ] as $stage => $message) {
+            $order->creditApplication->forceFill(['initial_dp_amount' => 500000, 'stage' => $stage])->save();
+            $response = $this->get($url)->assertOk()->assertSee($message)->assertDontSee('Cetak SPK')->assertDontSee('Cetak Faktur');
+            if ($stage !== 'simulation_review') {
+                $response->assertDontSee('Setujui Simulasi');
+            }
+        }
+        $order->creditApplication->forceFill(['stage' => 'credit_complete'])->save();
+        $order->forceFill(['status' => 'completed', 'is_admin_verified' => true])->save();
+        $this->get($url)->assertOk()->assertSee('Cetak SPK')->assertSee('Cetak Faktur')->assertSee('penyerahan unit telah selesai');
+    }
+
     private function admin(): User
     {
         return User::factory()->create(['role' => 'admin']);

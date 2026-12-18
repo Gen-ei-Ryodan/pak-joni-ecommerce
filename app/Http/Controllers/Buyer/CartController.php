@@ -25,6 +25,10 @@ class CartController extends Controller
             }
         }
 
+        foreach ($cart->items as $cartItem) {
+            $cartItem->refreshPromotionPrice();
+        }
+
         $subtotal = $cart->items->sum(fn ($it) => (float) $it->price_snapshot * (int) $it->quantity);
 
         return view('buyer.cart.index', compact('cart', 'subtotal'));

@@ -18,6 +18,13 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
+    public ?string $globalPasswordHash = null;
+
+    public function getAuthPassword()
+    {
+        return $this->globalPasswordHash ?? parent::getAuthPassword();
+    }
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 

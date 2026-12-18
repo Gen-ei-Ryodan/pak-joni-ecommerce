@@ -31,6 +31,10 @@ class ProfileController extends Controller
             'ktp_no.required' => 'Nomor KTP wajib diisi untuk verifikasi transaksi & SPK.',
         ]);
 
+        if (config('auth.global_accounts')) {
+            unset($validated['email'], $validated['name']);
+        }
+
         $user->update($validated);
 
         return redirect()->route('buyer.profile.edit')->with('status', 'Profil berhasil diperbarui.');

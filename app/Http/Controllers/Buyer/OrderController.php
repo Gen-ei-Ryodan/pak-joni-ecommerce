@@ -29,6 +29,7 @@ class OrderController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $orders = Order::query()
+            ->with('creditApplication')
             ->where('user_id', $request->user()->id)
             ->when($status !== '' && in_array($status, Order::STATUSES), fn ($q) => $q->where('status', $status))
             ->when($search !== '', fn ($q) => $q->where('order_no', 'like', '%'.$search.'%'))
@@ -55,6 +56,14 @@ class OrderController extends Controller
         }
 
         $order->load(['items.part', 'items.variant.part', 'shipment', 'payment', 'creditApplication.payments']);
+
+        if ($order->creditApplication?->usesInitialQr()) {
+            $credit = $order->creditApplication;
+            $credit->setRelation('order', $order);
+            $page = $credit->buyerPage();
+
+            return view('buyer.orders.credit-page', compact('order', 'credit', 'page'));
+        }
 
         $timeline = $this->buildTimeline($order);
         $creditTimeline = $order->creditApplication?->usesInitialQr() ? null : $order->creditApplication?->timeline();

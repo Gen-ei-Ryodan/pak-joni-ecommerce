@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\GlobalRegistration;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -20,8 +21,8 @@ class RegisterController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'name' => ['required', 'string', config('auth.global_accounts') ? 'max:191' : 'max:255'],
+            'email' => ['required', 'string', 'email', config('auth.global_accounts') ? 'max:191' : 'max:255', 'unique:users,email'],
             'address_line1' => ['required', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:255'],
             'province' => ['required', 'string', 'max:255'],
@@ -38,7 +39,9 @@ class RegisterController extends Controller
             'password' => Hash::make($validated['password']),
         ];
         $user = DB::transaction(function () use ($attributes, $validated): User {
-            $user = User::create($attributes);
+            $user = config('auth.global_accounts')
+                ? app(GlobalRegistration::class)->register($attributes)
+                : User::create($attributes);
             $user->addresses()->create([
                 'recipient_name' => $user->name,
                 'phone' => $validated['phone'],

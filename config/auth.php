@@ -61,9 +61,16 @@ return [
     |
     */
 
+    'global_accounts' => env('JOMOTO_GLOBAL_AUTH', false),
+    'global_accounts_url' => env('JOMOTO_GLOBAL_ACCOUNTS_URL'),
+
     'providers' => [
+        'password_users' => [
+            'driver' => env('JOMOTO_GLOBAL_AUTH', false) ? 'jomoto_global_reset' : 'eloquent',
+            'model' => env('AUTH_MODEL', App\Models\User::class),
+        ],
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => env('JOMOTO_GLOBAL_AUTH', false) ? 'jomoto_global' : 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
 
@@ -94,7 +101,7 @@ return [
 
     'passwords' => [
         'users' => [
-            'provider' => 'users',
+            'provider' => 'password_users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,

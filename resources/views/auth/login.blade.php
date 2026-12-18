@@ -30,8 +30,8 @@
                 @endif
 
                 <div class="field">
-                    <label for="email">Email</label>
-                    <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required>
+                    <label for="email">{{ config('auth.global_accounts') ? 'Email atau username' : 'Email' }}</label>
+                    <input id="email" name="email" type="{{ config('auth.global_accounts') ? 'text' : 'email' }}" value="{{ old('email') }}" autocomplete="username" required>
                 </div>
 
                 <div class="field">

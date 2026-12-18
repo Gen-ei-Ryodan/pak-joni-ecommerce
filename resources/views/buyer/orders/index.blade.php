@@ -46,10 +46,20 @@
                         <td style="padding:10px;">{{ $o->order_no }}</td>
                         <td style="padding:10px;color:var(--muted);">{{ $o->created_at->format('d M Y') }}</td>
                         <td style="padding:10px;">
-                            <span class="badge {{ $o->statusBadge() }}">{{ $o->statusLabel() }}</span>
+                            @if($o->creditApplication?->usesInitialQr())
+                                <span class="badge {{ $o->status === 'completed' ? 'bg-green' : 'bg-blue' }}">{{ $o->creditApplication->buyerStatusLabel() }}</span>
+                            @else
+                                <span class="badge {{ $o->statusBadge() }}">{{ $o->statusLabel() }}</span>
+                            @endif
                         </td>
                         <td style="padding:10px;">
-                            <span class="badge {{ $o->paymentStatusBadge() }}">{{ $o->payment_status }}</span>
+                            @if($o->creditApplication?->usesInitialQr())
+                                <span class="badge {{ $o->creditApplication->initial_dp_at ? 'bg-blue' : 'bg-gray' }}">
+                                    {{ $o->creditApplication->shortfall_paid_at ? 'DP terpenuhi' : ($o->creditApplication->initial_dp_at ? 'DP awal dibayar' : 'Menunggu DP awal') }}
+                                </span>
+                            @else
+                                <span class="badge {{ $o->paymentStatusBadge() }}">{{ $o->payment_status }}</span>
+                            @endif
                         </td>
                         <td style="padding:10px;">
                             Rp {{ number_format($o->payableOrderTotal(), 0, ',', '.') }}

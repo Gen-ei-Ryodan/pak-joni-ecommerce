@@ -2,7 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\GlobalLogin;
 use App\Filament\Pages\Dashboard;
+use Filament\Navigation\NavigationItem;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -25,7 +27,12 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(GlobalLogin::class)
+            ->navigationItems(config('auth.global_accounts') && config('auth.global_accounts_url') ? [
+                NavigationItem::make('Manajemen Pengguna Global')
+                    ->url(config('auth.global_accounts_url'))
+                    ->icon('heroicon-o-users'),
+            ] : [])
             ->brandName('JOMOTO CENTER')
             ->colors([
                 'primary' => Color::Orange,

@@ -98,7 +98,7 @@ class ViewCreditApplication extends ViewRecord
 
                     return Storage::disk('local')->download($path, null, ['Cache-Control' => 'private, no-store']);
                 }),
-            $this->workflowAction('send_documents', 'Catat Dokumen Dikirim', ['credit_documents'],
+            $this->workflowAction('send_documents', 'Catat Dokumen Dikirim', ['documents_submitted'],
                 fn () => $workflow->sendDocuments($this->record))
                 ->requiresConfirmation()
                 ->modalDescription('Konfirmasi setelah dokumen lengkap dikirim ke pihak leasing.'),

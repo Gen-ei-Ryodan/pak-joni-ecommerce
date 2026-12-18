@@ -657,6 +657,19 @@ class OrderResource extends Resource
                             ]),
                     ]),
 
+                Section::make('Dokumen Kredit Customer')
+                    ->visible(fn (Order $record) => (bool) array_filter($record->creditApplication?->documents ?? []))
+                    ->columns(2)
+                    ->schema(collect(\App\Models\CreditApplication::DOCUMENTS)->map(
+                        fn (string $label, string $slot) => Infolists\Components\TextEntry::make('document_'.$slot)
+                            ->label($label)
+                            ->state('Download dokumen')
+                            ->visible(fn (Order $record) => ! empty($record->creditApplication?->documents[$slot]))
+                            ->url(fn (Order $record) => route('admin.orders.credit.document', [
+                                'order' => $record->order_no, 'slot' => $slot,
+                            ])),
+                    )->values()->all()),
+
                 Section::make('Pembelian Kredit')
                     ->schema([
                         Grid::make(['sm' => 2, 'xl' => 4])

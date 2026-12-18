@@ -14,7 +14,7 @@
                 <div class="card-title">{{ $item->name }}</div>
             </a>
             @if($item->price)
-                <div class="price">Rp {{ number_format($item->price, 0, ',', '.') }}</div>
+                <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price), 0, ',', '.') }}</div>
             @endif
 
             @if($type->slug === 'sparepart' && $item->compatibleMotors && $item->compatibleMotors->isNotEmpty())

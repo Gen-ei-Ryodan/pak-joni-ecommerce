@@ -17,7 +17,7 @@
                 <div class="card-body">
                     <div class="card-title">{{ $it->part->name }}</div>
                     <div class="card-meta">{{ $it->part->category?->group }} — {{ $it->part->category?->name }}</div>
-                    <div class="price">{{ $it->part->defaultVariant ? number_format((float) $it->part->defaultVariant->price, 2, '.', ',') : number_format((float) $it->part->base_price, 2, '.', ',') }}</div>
+                    <div class="price">{{ $it->part->defaultVariant ? number_format(\App\Models\ProductPromotion::priceFor('part', $it->part->id, (float) $it->part->defaultVariant->price), 2, '.', ',') : number_format(\App\Models\ProductPromotion::priceFor('part', $it->part->id, (float) $it->part->base_price), 2, '.', ',') }}</div>
                 </div>
             </a>
         @empty

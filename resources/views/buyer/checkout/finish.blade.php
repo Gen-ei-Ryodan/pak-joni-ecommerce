@@ -16,7 +16,7 @@
                 @if($order->creditApplication?->usesInitialQr())
                     <div style="font-size:20px;font-weight:700;">DP Awal Kredit</div>
                     <div class="muted" style="margin-top:8px;line-height:1.6;font-size:14px;">
-                        Bayar DP awal melalui QRIS OCBC. SPK dan kwitansi tersedia setelah pembayaran dikonfirmasi.
+                        Bayar DP awal melalui QRIS OCBC untuk melanjutkan pengajuan kredit.
                     </div>
                 @else
                     <div style="font-size:20px;font-weight:700;">Pesanan Berhasil Dibuat!</div>

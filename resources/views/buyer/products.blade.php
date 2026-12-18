@@ -60,7 +60,7 @@
                                     <div class="card-title">{{ $item->name }}</div>
                                 </a>
                                 @if($item->price)
-                                    <div class="price">Rp {{ number_format($item->price, 0, ',', '.') }}</div>
+                                    <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price), 0, ',', '.') }}</div>
                                 @endif
                                 @if($item->stock_status === 'indent')
                                     <span class="stock-badge indent">Indent</span>
@@ -129,9 +129,9 @@
                                 @endif
                                 <div class="card-title">{{ $p->name }}</div>
                                 @if($p->defaultVariant)
-                                    <div class="price">Rp {{ number_format($p->defaultVariant->price, 0, ',', '.') }}</div>
+                                    <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $p->id, (float) $p->defaultVariant->price), 0, ',', '.') }}</div>
                                 @elseif($p->base_price)
-                                    <div class="price">Rp {{ number_format($p->base_price, 0, ',', '.') }}</div>
+                                    <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('part', $p->id, (float) $p->base_price), 0, ',', '.') }}</div>
                                 @endif
                                 @if($p->stock_status === 'indent')
                                     <span class="stock-badge indent">Indent</span>

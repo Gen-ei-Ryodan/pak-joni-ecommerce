@@ -3,6 +3,9 @@
 namespace App\Filament\Resources\OrderResource\Pages;
 
 use App\Filament\Resources\OrderResource;
+use App\Filament\Resources\CreditApplicationResource;
+use App\Exceptions\CreditException;
+use App\Services\CreditWorkflow;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -39,6 +42,21 @@ class ViewOrder extends ViewRecord
                             ->send();
                     }),
                 OrderResource::verifyPelunasanAction(),
+                Actions\Action::make('send_credit_documents')
+                    ->label('Catat Dokumen Diajukan ke Leasing')
+                    ->visible(fn (): bool => $this->record->creditApplication?->stage === 'documents_submitted'
+                        && CreditApplicationResource::canEdit($this->record->creditApplication))
+                    ->requiresConfirmation()
+                    ->action(function (): void {
+                        $credit = $this->record->creditApplication;
+                        abort_unless($credit && CreditApplicationResource::canEdit($credit), 403);
+                        try {
+                            app(CreditWorkflow::class)->sendDocuments($credit);
+                            Notification::make()->title('Dokumen dicatat sudah dikirim ke leasing')->success()->send();
+                        } catch (CreditException $exception) {
+                            Notification::make()->title($exception->getMessage())->danger()->send();
+                        }
+                    }),
                 Actions\Action::make('print_motor_invoice')
                     ->label('Cetak Faktur Motor')
                     ->icon('heroicon-o-document-arrow-down')

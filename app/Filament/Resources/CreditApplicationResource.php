@@ -14,6 +14,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,6 +115,16 @@ class CreditApplicationResource extends Resource
                     ]),
             ])
             ->actions([
+                Actions\Action::make('track_order')
+                    ->label('Lacak Pesanan')
+                    ->icon('heroicon-o-map')
+                    ->modalHeading(fn (CreditApplication $record): string => 'Lacak Pesanan '.$record->order?->order_no)
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(fn (CreditApplication $record) => view(
+                        'filament.resources.credit-application.order-timeline',
+                        ['record' => $record],
+                    )),
                 Actions\ViewAction::make()->label('Buka Pengajuan'),
                 Actions\DeleteAction::make()
                     ->label('Hapus')
@@ -132,6 +144,7 @@ class CreditApplicationResource extends Resource
                     ->visible(fn (CreditApplication $record): bool => ! $record->order)
                     ->schema([]),
                 Section::make('Informasi Pengajuan')
+                    ->visible(fn (CreditApplication $record) => ! $record->usesInitialQr())
                     ->schema([
                         Grid::make(3)
                             ->schema([
@@ -211,7 +224,7 @@ class CreditApplicationResource extends Resource
                     ]),
 
                 Section::make('Simulasi, DP, dan Tagihan')
-                    ->visible(fn (CreditApplication $record) => $record->usesInitialQr())
+                    ->visible(fn (CreditApplication $record) => ! $record->usesInitialQr())
                     ->columns(3)
                     ->schema([
                         Infolists\Components\TextEntry::make('initial_dp_amount')->label('DP awal')->money('IDR'),
@@ -245,6 +258,7 @@ class CreditApplicationResource extends Resource
                     ),
 
                 Section::make('Pembayaran — DP (Customer) & Pelunasan (Leasing)')
+                    ->visible(fn (CreditApplication $record) => ! $record->usesInitialQr())
                     ->schema([
                         Infolists\Components\RepeatableEntry::make('payments')
                             ->label('')
@@ -302,6 +316,7 @@ class CreditApplicationResource extends Resource
                     ]),
 
                 Section::make('Catatan')
+                    ->visible(fn (CreditApplication $record) => ! $record->usesInitialQr())
                     ->schema([
                         Infolists\Components\TextEntry::make('notes')
                             ->label('')
@@ -311,8 +326,101 @@ class CreditApplicationResource extends Resource
                             ->label('Diajukan Pada')
                             ->dateTime('d M Y H:i'),
                     ]),
+                $this->workflowProgressTabs(),
             ])
             ->columns(1);
+    }
+
+    private static function workflowProgressTabs(): Tabs
+    {
+        $progresses = [
+            ['key' => 'initial_dp', 'label' => 'DP Awal', 'fields' => [
+                ['initial_dp_amount', 'Nominal DP Awal', true], ['initial_dp_at', 'DP Awal Diterima', false],
+            ]],
+            ['key' => 'simulation', 'label' => 'Simulasi', 'fields' => [
+                ['simulation_published_at', 'Simulasi Dikirim', false], ['simulation_dp', 'DP Simulasi', true],
+                ['credit_tenor', 'Tenor (bulan)', false], ['annual_rate', 'Bunga Flat (% per tahun)', false],
+                ['additional_fees', 'Biaya Tambahan', true], ['monthly_installment', 'Cicilan per Bulan', true],
+                ['simulation_approved_at', 'Disetujui Customer', false],
+            ]],
+            ['key' => 'credit_documents', 'label' => 'Dokumen', 'fields' => [
+                ['documents_submitted_at', 'Dokumen Diajukan Customer', false],
+                ['documents_sent_at', 'Dokumen Dikirim ke Leasing', false],
+            ]],
+            ['key' => 'leasing_survey', 'label' => 'Persetujuan Leasing', 'fields' => [
+                ['survey_at', 'Survey Leasing', false], ['survey_approved_at', 'Leasing Menyetujui', false],
+                ['po_number', 'Nomor PO Leasing', false], ['po_date', 'Tanggal PO', false],
+                ['leasing_dp_amount', 'DP Sesuai Leasing', true],
+            ]],
+            ['key' => 'dp_shortfall', 'label' => 'Kekurangan DP', 'fields' => [
+                ['dp_shortfall_amount', 'Nominal Kekurangan DP', true],
+                ['shortfall_paid_at', 'Pembayaran Kekurangan DP Diverifikasi', false],
+            ]],
+            ['key' => 'leasing_invoice', 'label' => 'Penagihan Leasing', 'fields' => [
+                ['leasing_settlement_amount', 'Nominal Tagihan Leasing', true],
+                ['invoice_sent_at', 'Tagihan Dikirim', false],
+            ]],
+            ['key' => 'leasing_settlement', 'label' => 'Pelunasan Leasing', 'fields' => [
+                ['payment_at', 'Pelunasan Leasing Diterima', false],
+            ]],
+            ['key' => 'unit_pickup', 'label' => 'Penyerahan Unit', 'fields' => [
+                ['unit_pickup_at', 'Unit Diserahkan', false],
+            ]],
+        ];
+
+        return Tabs::make('Progress Pengajuan Kredit')
+            ->persistTabInQueryString()
+            ->activeTab(fn (CreditApplication $record): int => match ($record->stage) {
+                'initial_dp' => 1,
+                'simulation', 'simulation_review' => 2,
+                'credit_documents', 'documents_submitted' => 3,
+                'leasing_survey' => 4,
+                'dp_shortfall', 'shortfall_review' => 5,
+                'leasing_invoice' => 6,
+                'leasing_settlement' => 7,
+                default => 8,
+            })
+            ->tabs(collect($progresses)->map(fn (array $progress): Tab => Tab::make($progress['label'])
+                ->schema([
+                    self::workflowApplicationInfo(),
+                    Section::make('Progress '.$progress['label'])
+                        ->columns(2)
+                        ->schema(collect($progress['fields'])->map(
+                            function (array $field) {
+                                $entry = Infolists\Components\TextEntry::make($field[0])->label($field[1]);
+                                if ($field[2]) {
+                                    $entry->money('IDR');
+                                } elseif (str_ends_with($field[0], '_at')) {
+                                    $entry->dateTime('d M Y H:i');
+                                } elseif ($field[0] === 'po_date') {
+                                    $entry->date('d M Y');
+                                }
+
+                                return $entry->placeholder('-');
+                            },
+                        )->all()),
+                ]))->all())
+            ->visible(fn (CreditApplication $record) => $record->usesInitialQr());
+    }
+
+    private static function workflowApplicationInfo(): Section
+    {
+        return Section::make('Informasi Pengajuan')
+            ->columns(3)
+            ->schema([
+                Infolists\Components\TextEntry::make('application_no')->label('No. Pengajuan')->copyable(),
+                Infolists\Components\TextEntry::make('order.order_no')->label('Order No'),
+                Infolists\Components\TextEntry::make('order.user.name')->label('Customer'),
+                Infolists\Components\TextEntry::make('status')->label('Status')->badge(),
+                Infolists\Components\TextEntry::make('stage')
+                    ->label('Tahap Saat Ini')->badge()
+                    ->formatStateUsing(fn (string $state) => CreditApplication::stageLabelStatic($state)),
+                Infolists\Components\TextEntry::make('order_value')
+                    ->label('Total Pesanan')->state(fn (CreditApplication $record) => $record->order?->total)->money('IDR'),
+                Infolists\Components\TextEntry::make('leasing_name')->label('Leasing')->placeholder('-'),
+                Infolists\Components\TextEntry::make('po_number')->label('No. PO Leasing')->placeholder('-'),
+                Infolists\Components\TextEntry::make('po_date')->label('Tanggal PO')->date('d M Y')->placeholder('-'),
+            ]);
     }
 
     public static function getPages(): array

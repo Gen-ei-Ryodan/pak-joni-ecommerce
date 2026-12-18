@@ -16,7 +16,7 @@ class LoginController extends Controller
     public function store(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', config('auth.global_accounts') ? 'string' : 'email', 'max:191'],
             'password' => ['required', 'string'],
         ]);
 

@@ -12,7 +12,13 @@
                 @endif
                 <h1 class="motor-name">{{ $item->name }}</h1>
                 @if($item->price)
-                    <div class="motor-price">Rp {{ number_format($item->price, 0, ',', '.') }}</div>
+                    @php
+                        $promoPrice = \App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price);
+                    @endphp
+                    @if($promoPrice < $item->price)
+                        <small>Promo · <s>Rp {{ number_format($item->price, 0, ',', '.') }}</s></small>
+                    @endif
+                    <div class="motor-price">Rp {{ number_format($promoPrice, 0, ',', '.') }}</div>
                 @endif
             </div>
 
@@ -64,7 +70,7 @@
                     <div style="text-align:center;margin-bottom:16px;">
                     @php
                         $totalStock = $item->colors->sum('stock');
-                        $finalPrice = $item->final_price ?? $item->price;
+
                     @endphp
                     @if($item->stock_status === 'ready')
                         <span id="stockBadge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;background:rgba(34,197,94,0.1);color:#22c55e;">
@@ -76,7 +82,7 @@
                                 - Indent
                             @endif
                         </span>
-                        @if($item->discount_type)
+                        @if($item->discount_type && ($promoPrice ?? null) == $item->price)
                             - Diskon: <span style="color:#f59e0b;font-weight:500;">{{ strtoupper($item->discount_type) }} {{ $item->discount_type === 'percent' ? number_format($item->discount_value, 1, ',', '.') . '%' : 'Rp '.number_format($item->discount_value, 0, ',', '.') }}</span>
                         @endif
                         <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;background:#0055DA;color:#fff;margin-left:8px;">OTR SURABAYA</span>
@@ -85,7 +91,7 @@
                             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;"></span>
                             Indent
                         </span>
-                        @if($item->discount_type)
+                        @if($item->discount_type && ($promoPrice ?? null) == $item->price)
                             - Diskon: <span style="color:#f59e0b;font-weight:500;">{{ strtoupper($item->discount_type) }} {{ $item->discount_type === 'percent' ? number_format($item->discount_value, 1, ',', '.') . '%' : 'Rp '.number_format($item->discount_value, 0, ',', '.') }}</span>
                         @endif
                     @endif

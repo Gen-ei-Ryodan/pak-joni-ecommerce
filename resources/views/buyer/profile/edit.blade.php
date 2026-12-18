@@ -25,7 +25,7 @@
                         Nama Lengkap <span style="color:#ef4444;">*</span>
                     </label>
                     <input class="input" style="width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line, #e5e7eb);border-radius:8px;" 
-                           name="name" value="{{ old('name', $user->name) }}" required placeholder="Contoh: Budi Santoso">
+                           name="name" @readonly(config('auth.global_accounts')) value="{{ old('name', $user->name) }}" required placeholder="Contoh: Budi Santoso">
                 </div>
 
                 <div class="field">
@@ -33,7 +33,7 @@
                         Alamat Email <span style="color:#ef4444;">*</span>
                     </label>
                     <input type="email" class="input" style="width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line, #e5e7eb);border-radius:8px;" 
-                           name="email" value="{{ old('email', $user->email) }}" required placeholder="budi@example.com">
+                           name="email" @readonly(config('auth.global_accounts')) value="{{ old('email', $user->email) }}" required placeholder="budi@example.com">
                 </div>
 
                 <div class="field">
