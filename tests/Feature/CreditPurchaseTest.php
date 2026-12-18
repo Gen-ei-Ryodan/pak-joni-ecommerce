@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\CreditException;
+use App\Filament\Resources\CreditApplicationResource\Pages\ListCreditApplications;
 use App\Models\CategoryType;
 use App\Models\CreditPayment;
 use App\Models\Item;
@@ -433,10 +434,43 @@ class CreditPurchaseTest extends TestCase
             ->assertDontSee('id="pay-button-sidebar"', false);
     }
 
+    public function test_admin_can_track_and_open_credit_documents(): void
+    {
+        $order = $this->placeCreditOrder($this->buyer());
+        $credit = $order->creditApplication;
+        $credit->forceFill([
+            'stage' => 'credit_documents',
+            'initial_dp_at' => now()->subDays(2),
+            'simulation_published_at' => now()->subDay(),
+            'simulation_approved_at' => now(),
+        ])->save();
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)->test(ListCreditApplications::class)
+            ->mountTableAction('track_order', $credit)
+            ->assertSuccessful()
+            ->assertMountedActionModalSee(['3 dari 10 selesai', 'Pengajuan dokumen oleh customer', 'Saat ini', 'Pelunasan leasing']);
+
+        $this->actingAs($admin)->get('/admin/credit-applications/'.$credit->id)
+            ->assertOk()
+            ->assertSee('Informasi Pengajuan')
+            ->assertSee('Progress Dokumen')
+            ->assertSee($credit->application_no);
+    }
+
+    private function placeLegacyCreditOrder(User $user): Order
+    {
+        $order = $this->placeCreditOrder($user);
+        $order->forceFill(['total' => $order->subtotal, 'dp_amount' => 0, 'remaining_amount' => 0])->save();
+        $order->creditApplication->forceFill(['stage' => 'spk', 'initial_dp_amount' => 0])->save();
+
+        return $order;
+    }
+
     public function test_admin_credit_pages_render(): void
     {
         $user = $this->buyer();
-        $order = $this->placeCreditOrder($user);
+        $order = $this->placeLegacyCreditOrder($user);
         $admin = $this->admin();
 
         $this->actingAs($admin)
@@ -456,7 +490,7 @@ class CreditPurchaseTest extends TestCase
     public function test_admin_can_advance_spk_stage_from_view_page(): void
     {
         $user = $this->buyer();
-        $order = $this->placeCreditOrder($user);
+        $order = $this->placeLegacyCreditOrder($user);
         $admin = $this->admin();
 
         Livewire::actingAs($admin)
@@ -475,7 +509,7 @@ class CreditPurchaseTest extends TestCase
     {
         $user = $this->buyer();
         $admin = $this->admin();
-        $order = $this->placeCreditOrder($user, 5);
+        $order = $this->placeLegacyCreditOrder($user);
         $app = $order->creditApplication;
 
         $page = Livewire::actingAs($admin)
@@ -491,7 +525,7 @@ class CreditPurchaseTest extends TestCase
             'po_number' => 'PO-BFI-002',
             'po_date' => now()->toDateString(),
             'dp_amount' => 10000000,
-        ]);
+        ])->assertHasNoActionErrors();
         $page->callAction('prepare_unit', ['notes' => null]);
         $page->callAction('record_dp', [
             'amount' => 10000000,

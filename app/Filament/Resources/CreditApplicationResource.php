@@ -118,7 +118,9 @@ class CreditApplicationResource extends Resource
                 Actions\Action::make('track_order')
                     ->label('Lacak Pesanan')
                     ->icon('heroicon-o-map')
-                    ->modalHeading(fn (CreditApplication $record): string => 'Lacak Pesanan '.$record->order?->order_no)
+                    ->modalHeading('Lacak Pesanan')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->modalContent(fn (CreditApplication $record) => view(
@@ -326,7 +328,7 @@ class CreditApplicationResource extends Resource
                             ->label('Diajukan Pada')
                             ->dateTime('d M Y H:i'),
                     ]),
-                $this->workflowProgressTabs(),
+                self::workflowProgressTabs(),
             ])
             ->columns(1);
     }
@@ -411,12 +413,14 @@ class CreditApplicationResource extends Resource
                 Infolists\Components\TextEntry::make('application_no')->label('No. Pengajuan')->copyable(),
                 Infolists\Components\TextEntry::make('order.order_no')->label('Order No'),
                 Infolists\Components\TextEntry::make('order.user.name')->label('Customer'),
-                Infolists\Components\TextEntry::make('status')->label('Status')->badge(),
+                Infolists\Components\TextEntry::make('status')->label('Status')->badge()
+                    ->formatStateUsing(fn (CreditApplication $record) => $record->statusLabel()),
                 Infolists\Components\TextEntry::make('stage')
                     ->label('Tahap Saat Ini')->badge()
                     ->formatStateUsing(fn (string $state) => CreditApplication::stageLabelStatic($state)),
                 Infolists\Components\TextEntry::make('order_value')
-                    ->label('Total Pesanan')->state(fn (CreditApplication $record) => $record->order?->total)->money('IDR'),
+                    ->label('Total Pesanan')->state(fn (CreditApplication $record) => $record->order ? $record->orderValue() : null)
+                    ->money('IDR')->placeholder('Pesanan tidak tersedia'),
                 Infolists\Components\TextEntry::make('leasing_name')->label('Leasing')->placeholder('-'),
                 Infolists\Components\TextEntry::make('po_number')->label('No. PO Leasing')->placeholder('-'),
                 Infolists\Components\TextEntry::make('po_date')->label('Tanggal PO')->date('d M Y')->placeholder('-'),

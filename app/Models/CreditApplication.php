@@ -372,35 +372,53 @@ class CreditApplication extends Model
 
     public function adminOrderTimeline(): array
     {
-        $shortfallPaidAt = $this->shortfallPayment()?->paid_at ?? $this->shortfall_paid_at;
-        $noShortfall = $this->survey_approved_at !== null
-            && $this->dp_shortfall_amount !== null
-            && (float) $this->dp_shortfall_amount <= 0;
-        $pelunasan = $this->pelunasanPayment();
+        $settledAt = $this->pelunasanPayment()?->paid_at ?? $this->payment_at;
 
-        return [
-            ['label' => 'DP Awal Diterima', 'time' => $this->initial_dp_at, 'done' => (bool) $this->initial_dp_at],
-            ['label' => 'Simulasi Kredit Dikirim', 'time' => $this->simulation_published_at,
-                'done' => (bool) $this->simulation_published_at],
-            ['label' => 'Simulasi Disetujui Customer', 'time' => $this->simulation_approved_at,
-                'done' => (bool) $this->simulation_approved_at],
-            ['label' => 'Dokumen Diajukan Customer', 'time' => $this->documents_submitted_at ?? $this->documents_sent_at,
-                'done' => (bool) ($this->documents_submitted_at ?? $this->documents_sent_at)],
-            ['label' => 'Dokumen Dikirim ke Leasing', 'time' => $this->documents_sent_at,
-                'done' => (bool) $this->documents_sent_at],
-            ['label' => 'Persetujuan Leasing', 'time' => $this->survey_approved_at,
-                'done' => (bool) $this->survey_approved_at],
-            ['label' => $noShortfall ? 'Kekurangan DP Tidak Diperlukan' : 'Kekurangan DP Dibayar',
-                'time' => $noShortfall ? $this->survey_approved_at : $shortfallPaidAt,
-                'done' => $noShortfall || (bool) $shortfallPaidAt],
-            ['label' => $noShortfall ? 'Verifikasi DP Tidak Diperlukan' : 'Kekurangan DP Diverifikasi',
-                'time' => $noShortfall ? $this->survey_approved_at : $this->shortfall_paid_at,
-                'done' => $noShortfall || (bool) $this->shortfall_paid_at],
-            ['label' => 'Tagihan Dikirim ke Leasing', 'time' => $this->invoice_sent_at,
-                'done' => (bool) $this->invoice_sent_at],
-            ['label' => 'Pelunasan Leasing Diterima', 'time' => $pelunasan?->paid_at ?? $this->payment_at,
-                'done' => (bool) ($pelunasan?->paid_at ?? $this->payment_at)],
-        ];
+        if (! $this->usesInitialQr()) {
+            $dpAt = $this->dpPayment()?->paid_at;
+            $steps = [
+                'spk' => ['SPK', $this->spk_at],
+                'survey' => ['Survei leasing', $this->survey_at],
+                'survey_approved' => ['Persetujuan leasing', $this->survey_approved_at],
+                'unit_preparation' => ['Persiapan unit', $this->unit_preparation_at],
+                'dp' => ['Pembayaran DP', $dpAt],
+                'leasing_settlement' => ['Pelunasan leasing', $settledAt],
+                'unit_pickup' => ['Penyerahan unit', $this->unit_pickup_at],
+            ];
+            $current = $this->stage === 'payment' ? ($dpAt ? 'leasing_settlement' : 'dp') : $this->stage;
+        } else {
+            $current = $this->stage;
+            $shortfall = $this->shortfallPayment();
+            $noShortfall = $this->survey_approved_at && $this->dp_shortfall_amount !== null
+                && (float) $this->dp_shortfall_amount <= 0;
+            $steps = [
+                'initial_dp' => ['Pembayaran DP awal', $this->initial_dp_at],
+                'simulation' => ['Pengiriman simulasi kredit', $this->simulation_published_at],
+                'simulation_review' => ['Persetujuan simulasi oleh customer', $this->simulation_approved_at],
+                'credit_documents' => ['Pengajuan dokumen oleh customer', $this->documents_submitted_at ?? $this->documents_sent_at],
+                'documents_submitted' => ['Pengiriman dokumen ke leasing', $this->documents_sent_at],
+                'leasing_survey' => ['Persetujuan leasing', $this->survey_approved_at],
+                'dp_shortfall' => ['Pembayaran kekurangan DP', $shortfall?->paid_at ?? $this->shortfall_paid_at, $noShortfall],
+                'shortfall_review' => ['Verifikasi kekurangan DP', $this->shortfall_paid_at, $noShortfall],
+                'leasing_invoice' => ['Penagihan ke leasing', $this->invoice_sent_at],
+                'leasing_settlement' => ['Pelunasan leasing', $settledAt],
+            ];
+        }
+
+        $timeline = [];
+        foreach ($steps as $key => $step) {
+            [$label, $time] = $step;
+            $skipped = $step[2] ?? false;
+            $timeline[] = [
+                'label' => $label,
+                'time' => $skipped ? null : $time,
+                'skipped' => $skipped,
+                'done' => ! $skipped && $time !== null,
+                'current' => $key === $current && ! $time && ! $skipped && $this->status === self::STATUS_IN_PROGRESS,
+            ];
+        }
+
+        return $timeline;
     }
 
     public function isRejected(): bool
