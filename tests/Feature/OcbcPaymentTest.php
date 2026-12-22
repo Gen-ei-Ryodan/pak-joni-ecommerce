@@ -429,16 +429,18 @@ class OcbcPaymentTest extends TestCase
 
     public function test_workshop_qr_and_verified_query(): void
     {
-        $this->fakeOcbc('00');
+        $this->fakeOcbc('00', '506511669695');
         $service = app(OcbcPaymentService::class);
-        $qr = $service->workshopQr(['op'=>'generate','partner'=>'26092800000000011234','amount'=>500000]);
-        $this->assertSame('506511669694',$qr['reference']);
-        $this->assertTrue($service->workshopQr(['op'=>'query','amount'=>500000]+$qr)['paid']);
+        $qr = $service->workshopQr(['op' => 'generate', 'partner' => '26092800000000011234', 'amount' => 500000]);
+        $this->assertSame('506511669694', $qr['reference']);
+        $result = $service->workshopQr(['op' => 'query', 'amount' => 500000] + $qr);
+        $this->assertTrue($result['paid']);
+        $this->assertNotSame($qr['reference'], $result['reference']);
         $this->expectException(\RuntimeException::class);
-        $service->workshopQr(['op'=>'query','amount'=>1]+$qr);
+        $service->workshopQr(['op' => 'query', 'amount' => 1] + $qr);
     }
 
-    private function fakeOcbc(string $status='03'): void
+    private function fakeOcbc(string $status = '03', string $reference = '506511669694'): void
     {
         config([
             'services.ocbc.base_url' => 'https://tst.yokke.co.id:7778',
@@ -463,10 +465,15 @@ class OcbcPaymentTest extends TestCase
                 'additionalInfo' => ['merchantId' => '000071007568773'],
                 'terminalId' => '72001126',
             ]),
-            '*qr-mpm-query*' => Http::response([
+            '*qr-mpm-query*' => fn (Request $request) => Http::response([
+                'originalExternalId' => $request['originalExternalId'],
+                'serviceCode' => '47',
+                'additionalInfo' => ['merchantId' => '000071007568773', 'issuerReferenceID' => 'issuer1'],
+                'terminalId' => '72001126',
+                'paidTime' => now()->toIso8601String(),
                 'responseCode' => '2005100',
                 'responseMessage' => 'Successful',
-                'originalReferenceNo' => '506511669694',
+                'originalReferenceNo' => $reference,
                 'latestTransactionStatus' => $status,
                 'transactionStatusDesc' => 'Pending',
                 'amount' => ['value' => '500000.00', 'currency' => 'IDR'],

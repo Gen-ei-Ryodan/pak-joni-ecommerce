@@ -7,10 +7,11 @@ use App\Models\Payment;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 
 class OcbcPaymentService
 {
@@ -26,7 +27,47 @@ class OcbcPaymentService
 
     public function workshopQr(array $input): array
     {
-        return $this->merchantQr($input);
+        if ($input['op'] !== 'query') {
+            return $this->merchantQr($input);
+        }
+
+        $merchant = $this->merchantId();
+        $terminal = $this->required('terminal_id');
+        $response = $this->request('POST', '/v3.0/qr/qr-mpm-query', [
+            'originalReferenceNo' => $input['reference'],
+            'originalExternalId' => $input['external'],
+            'serviceCode' => '47',
+            'merchantId' => $merchant,
+            'additionalInfo' => ['memberBank' => $this->memberBank(), 'originalTransactionDate' => $input['date'], 'terminalId' => $terminal],
+        ], '51');
+        $data = $response->json();
+        if ($response->status() === 404 && ($data['responseCode'] ?? '') === '4045101' && ($data['latestTransactionStatus'] ?? '') === '07') {
+            return ['paid' => false];
+        }
+        if (! $response->successful() || ($data['responseCode'] ?? '') !== '2005100') {
+            throw new RuntimeException('Status QR bengkel belum tersedia.');
+        }
+        if (in_array($data['latestTransactionStatus'] ?? '', ['03', '07'], true)) {
+            return ['paid' => false];
+        }
+
+        $reference = $data['originalReferenceNo'] ?? '';
+        $issuer = $data['additionalInfo']['issuerReferenceID'] ?? '';
+        if (($data['latestTransactionStatus'] ?? '') !== '00'
+            || ($data['serviceCode'] ?? '') !== '47'
+            || ($data['additionalInfo']['merchantId'] ?? null) !== $merchant
+            || ($data['terminalId'] ?? null) !== $terminal
+            || ($data['originalExternalId'] ?? null) !== $input['external']
+            || ! preg_match('/^[0-9]{15}$/D', $input['external'])
+            || ($data['amount']['currency'] ?? '') !== 'IDR'
+            || ($data['amount']['value'] ?? '') !== number_format($input['amount'], 2, '.', '')
+            || ! is_string($reference) || trim($reference) === ''
+            || ! is_string($issuer) || trim($issuer) === ''
+            || empty($data['paidTime'])) {
+            throw new RuntimeException('Konfirmasi QR bengkel tidak sesuai.');
+        }
+
+        return ['paid' => true, 'reference' => $reference, 'issuer' => $issuer, 'paid_at' => $data['paidTime']];
     }
 
     public function merchantQr(array $input): array
@@ -204,8 +245,11 @@ class OcbcPaymentService
         $bridge = dirname(base_path()).'/bengkel.jomotocenter.com_app/scripts/workshop-qr.php';
         if (is_file($bridge) && ! app()->runningUnitTests()) {
             $refs = array_values($this->notificationReferences($payload, []));
+            if (! empty($payload['originalExternalId']) && is_string($payload['originalExternalId'])) {
+                $refs[] = $payload['originalExternalId'];
+            }
             if ($refs) {
-                $process = new \Symfony\Component\Process\Process(['/usr/bin/env', '-i', 'PATH=/usr/local/bin:/usr/bin:/bin', '/usr/local/bin/php', $bridge, 'notify']);
+                $process = new Process(['/usr/bin/env', '-i', 'PATH=/usr/local/bin:/usr/bin:/bin', '/usr/local/bin/php', $bridge, 'notify']);
                 $process->setInput(json_encode(['refs' => $refs, 'amount' => $this->notificationAmount($payload),
                     'currency' => data_get($payload, 'amount.currency', 'IDR'), 'status' => $payload['latestTransactionStatus'] ?? ''], JSON_THROW_ON_ERROR));
                 $process->setTimeout(10);
