@@ -84,7 +84,7 @@ class AdminPartFormTest extends TestCase
     {
         [, , $item, $category] = $this->seedMotor();
 
-        Livewire::test(CreatePart::class)
+        Livewire::actingAs($this->admin())->test(CreatePart::class)
             ->fillForm([
                 'category_type_id' => CategoryType::where('slug', 'sparepart')->first()->id,
                 'part_category_id' => $category->id,
@@ -101,7 +101,6 @@ class AdminPartFormTest extends TestCase
                         'sku' => 'SKU-PN-001-V1',
                         'name' => 'Default',
                         'price' => 150000,
-                        'stock' => 5,
                         'weight' => 100,
                         'is_default' => true,
                     ],
@@ -112,6 +111,7 @@ class AdminPartFormTest extends TestCase
 
         $part = Part::where('sku', 'SKU-PN-001')->firstOrFail();
 
+        $this->assertEquals(0, $part->variants()->firstOrFail()->stock);
         $this->assertSame('PN-2026-001', $part->part_number);
         $this->assertSame('parts/catalogs/pn-2026-001.pdf', $part->catalog_pdf_path);
         $this->assertTrue($part->items()->where('items.id', $item->id)->exists());

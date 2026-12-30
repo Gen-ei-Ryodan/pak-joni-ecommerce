@@ -2,7 +2,7 @@
     @php
         $totalStock = $item->colors->sum('stock');
     @endphp
-    <div class="card motor-card">
+    <div class="card motor-card" style="position:relative">
         <a class="card-media-link" href="{{ route('buyer.motors.show', ['categoryType' => $item->type->slug, 'slug' => $item->slug]) }}" style="display:block;text-decoration:none;">
             <div class="card-media" style="background-image:url('{{ $item->thumbnail_path ? image_url($item->thumbnail_path) : '' }}');background-size:cover;background-position:center;height:220px;"></div>
         </a>
@@ -14,10 +14,10 @@
                 <div class="card-title">{{ $item->name }}</div>
             </a>
             @if($item->price)
-                <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price), 0, ',', '.') }}</div>
+                @include('buyer.partials.motor-card-price')
             @endif
 
-            @if($type->slug === 'sparepart' && $item->compatibleMotors && $item->compatibleMotors->isNotEmpty())
+            @if(strtolower($type->slug) === 'sparepart' && $item->compatibleMotors && $item->compatibleMotors->isNotEmpty())
                 <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
                     <span style="font-size:10.5px;color:var(--muted);font-weight:600;">Cocok untuk:</span>
                     @foreach($item->compatibleMotors->take(3) as $m)
@@ -45,7 +45,9 @@
         </div>
         <div class="card-actions">
             <a href="{{ route('buyer.motors.show', ['categoryType' => $item->type->slug, 'slug' => $item->slug]) }}" class="card-action-btn primary">Lihat {{ $type->name }}</a>
-            <a href="{{ route('buyer.motors.show', ['categoryType' => $item->type->slug, 'slug' => $item->slug, 'tab' => 'parts']) }}" class="card-action-btn">Sparepart</a>
+            @if(in_array(strtolower($type->slug), ['motor', 'mobil', 'atv'], true))
+                <a href="{{ route('buyer.motors.show', ['categoryType' => $item->type->slug, 'slug' => $item->slug, 'tab' => 'parts']) }}" class="card-action-btn">Sparepart</a>
+            @endif
         </div>
     </div>
 @empty

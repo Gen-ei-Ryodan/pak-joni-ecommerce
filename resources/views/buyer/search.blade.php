@@ -140,7 +140,7 @@
 
                 <div class="grid grid-3">
                     @forelse($items as $item)
-                        <div class="card motor-card">
+                        <div class="card motor-card" style="position:relative">
                             <a class="card-media-link" href="{{ route('buyer.motors.show', ['categoryType' => $item->type->slug, 'slug' => $item->slug]) }}" style="display:block;text-decoration:none;">
                                 <div class="card-media" style="background-image:url('{{ $item->thumbnail_path ? image_url($item->thumbnail_path) : '' }}');background-size:cover;background-position:center;height:200px;"></div>
                             </a>
@@ -152,7 +152,7 @@
                                     <div class="card-title">{{ $item->name }}</div>
                                 </a>
                                 @if($item->price)
-                                    <div class="price">Rp {{ number_format(\App\Models\ProductPromotion::priceFor('item', $item->id, (float) $item->price), 0, ',', '.') }}</div>
+                                    @include('buyer.partials.motor-card-price')
                                 @endif
                             </div>
                             <div class="card-actions">

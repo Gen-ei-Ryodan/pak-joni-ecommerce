@@ -166,36 +166,6 @@ class PartResource extends Resource
                         'inactive' => 'Inactive',
                     ]),
             ])
-            ->headerActions([
-                Actions\Action::make('import_stock')
-                    ->label('Import Stock Excel')
-                    ->icon('heroicon-o-arrow-up-tray')
-                    ->form([
-                        Forms\Components\FileUpload::make('file')
-                            ->label('Pilih file Excel (.xlsx)')
-                            ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
-                            ->required()
-                            ->preserveFilenames(),
-                    ])
-                    ->action(function (array $data) {
-                        $file = $data['file'];
-                        $import = new \App\Filament\Imports\PartVariantStockImport();
-                        $result = $import->import($file->getRealPath());
-
-                        $msg = "Updated: {$result['updated']} variants.";
-                        if ($result['skipped'] > 0) {
-                            $msg .= " Skipped: {$result['skipped']}.";
-                        }
-                        if (!empty($result['errors'])) {
-                            $msg .= ' Errors: ' . implode('; ', array_slice($result['errors'], 0, 5));
-                        }
-                        \Filament\Notifications\Notification::make()
-                            ->title('Stock Import')
-                            ->body($msg)
-                            ->success()
-                            ->send();
-                    }),
-            ])
             ->actions([
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
@@ -407,10 +377,6 @@ class PartResource extends Resource
                                     ->numeric()
                                     ->minValue(0)
                                     ->prefix('Rp')
-                                    ->required(),
-                                Forms\Components\TextInput::make('stock')
-                                    ->integer()
-                                    ->minValue(0)
                                     ->required(),
                                 Forms\Components\TextInput::make('weight')
                                     ->label('Weight (gram)')

@@ -24,6 +24,8 @@ class CategoryTypeResource extends Resource
     protected static string $permissionModule = 'category_types';
 
     protected static ?string $model = CategoryType::class;
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-squares-plus';
     protected static ?string $navigationLabel = 'Category Types';
     protected static string|UnitEnum|null $navigationGroup = 'KATEGORI';

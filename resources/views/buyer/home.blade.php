@@ -46,7 +46,7 @@
                         <div class="promo-scroll-track">
                             <div class="promo-scroll-content">
                                 @foreach ($promoBanners as $banner)
-                                    <a class="promo-card" href="{{ $banner->link_url ?: '#' }}" style="background-image:url('{{ image_url($banner->image_path) }}');">
+                                    <a class="promo-card" aria-label="Lihat promo {{ $banner->title }}" href="{{ $banner->link_url ?: '#' }}" style="background-image:url('{{ image_url($banner->image_path) }}');">
                                         <div class="promo-card-body">
                                             <div class="promo-card-tag">Promo</div>
                                             <h3 class="promo-card-title">{{ $banner->title }}</h3>
@@ -67,7 +67,7 @@
                     @else
                         <div class="promo-grid cols-{{ $count }}">
                             @foreach ($promoBanners as $banner)
-                                <a class="promo-card reveal reveal-delay-{{ $loop->index + 1 }}" href="{{ $banner->link_url ?: '#' }}" style="background-image:url('{{ image_url($banner->image_path) }}');">
+                                <a class="promo-card reveal reveal-delay-{{ $loop->index + 1 }}" aria-label="Lihat promo {{ $banner->title }}" href="{{ $banner->link_url ?: '#' }}" style="background-image:url('{{ image_url($banner->image_path) }}');">
                                     <div class="promo-card-body">
                                         <div class="promo-card-tag">Promo</div>
                                         <h3 class="promo-card-title">{{ $banner->title }}</h3>

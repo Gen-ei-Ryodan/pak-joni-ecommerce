@@ -28,7 +28,7 @@
                    class="motor-tab {{ $tab === 'detail' ? 'active' : '' }}">
                     Detail {{ $item->type->name }}
                 </a>
-                @if($item->type->slug !== 'sparepart')
+                @if(in_array(strtolower($item->type->slug), ['motor', 'mobil', 'atv'], true))
                     <a href="{{ route('buyer.motors.show', ['categoryType' => $item->type->slug, 'slug' => $item->slug, 'tab' => 'parts']) }}"
                        class="motor-tab {{ $tab === 'parts' ? 'active' : '' }}">
                         Sparepart {{ $item->type->name }}
@@ -191,7 +191,7 @@
                     </div>
                 @endif
 
-                @if($item->type->slug === 'sparepart')
+                @if(strtolower($item->type->slug) === 'sparepart')
                     <div class="motor-desc-section">
                         @if($item->part_number)
                             <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">

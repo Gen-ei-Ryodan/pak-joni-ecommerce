@@ -18,7 +18,7 @@
                     @if($brandModel)
                         Jelajahi koleksi {{ $type->name }} {{ $brandModel->name }} dan sparepart pendukungnya.
                     @elseif($selectedCategoryModel)
-                        Jelajahi {{ strtolower($type->name) }} kategori <strong>{{ $selectedCategoryModel->name }}</strong>{{ $type->slug === 'sparepart' && $selectedCategoryModel->group ? ' (' . $selectedCategoryModel->group . ')' : '' }}.
+                        Jelajahi {{ strtolower($type->name) }} kategori <strong>{{ $selectedCategoryModel->name }}</strong>{{ strtolower($type->slug) === 'sparepart' && $selectedCategoryModel->group ? ' (' . $selectedCategoryModel->group . ')' : '' }}.
                     @else
                         Jelajahi seluruh koleksi {{ $type->name }} dari berbagai brand.
                     @endif
@@ -26,7 +26,7 @@
             </div>
 
             {{-- Filter untuk Sparepart (Kategori & Motor Kompatibel) --}}
-            @if($type->slug === 'sparepart')
+            @if(strtolower($type->slug) === 'sparepart')
                 <form method="get" action="{{ route('buyer.category-brand', ['categoryType' => $type->slug, 'brand' => $brandModel?->slug ?? 'all']) }}" style="margin-bottom:28px;">
                     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center;background:rgba(255,255,255,0.7);padding:14px 18px;border-radius:14px;border:1px solid var(--line);box-shadow:0 4px 12px rgba(0,0,0,0.03);">
                         <div style="display:flex;align-items:center;gap:6px;">

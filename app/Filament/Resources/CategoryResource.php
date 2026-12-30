@@ -32,6 +32,8 @@ class CategoryResource extends Resource
     }
 
     protected static ?string $model = Category::class;
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-tag';
     protected static ?string $navigationLabel = 'Kategori';
     protected static string|UnitEnum|null $navigationGroup = 'KATEGORI';
@@ -70,6 +72,7 @@ class CategoryResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('category_type_id')
                     ->label('Tipe Kategori')
+                    ->visible(fn ($livewire) => ! $livewire instanceof Pages\ListCategoriesByType)
                     ->relationship('type', 'name')
                     ->preload(),
             ])

@@ -35,7 +35,13 @@ class ViewCreditApplication extends ViewRecord
         }
 
         if ($this->record->usesInitialQr()) {
-            return $this->workflowActions();
+            return [
+                Actions\Action::make('open_order')
+                    ->label('Lihat Order Terkait')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (): string => OrderResource::getUrl('view', ['record' => $this->record->order]))
+                    ->openUrlInNewTab(),
+            ];
         }
 
         return [
@@ -58,16 +64,32 @@ class ViewCreditApplication extends ViewRecord
         ];
     }
 
+    public function progressActions(string $progress): array
+    {
+        if (! $this->record->order || ! $this->record->usesInitialQr()) {
+            return [];
+        }
+
+        $names = match ($progress) {
+            'simulation' => ['publish_simulation'],
+            'credit_documents' => ['send_documents'],
+            'leasing_survey' => ['approve_leasing', 'reject_leasing'],
+            'dp_shortfall' => ['verify_shortfall', 'reject_shortfall'],
+            'leasing_invoice' => ['send_invoice'],
+            'leasing_settlement' => ['settle_leasing'],
+            'credit_cancelled' => ['refund_credit'],
+            default => [],
+        };
+
+        return $names ? array_filter($this->workflowActions(),
+            fn (Actions\Action $action) => in_array($action->getName(), $names, true)) : [];
+    }
+
     private function workflowActions(): array
     {
         $workflow = app(CreditWorkflow::class);
 
         return [
-            Actions\Action::make('open_order')
-                ->label('Lihat Order Terkait')
-                ->icon('heroicon-o-arrow-top-right-on-square')
-                ->url(fn (): string => OrderResource::getUrl('view', ['record' => $this->record->order]))
-                ->openUrlInNewTab(),
             $this->workflowAction('publish_simulation', 'Kirim Simulasi', ['simulation', 'simulation_review'],
                 fn (array $data) => $workflow->publishSimulation($this->record, $data))
                 ->schema([
@@ -84,20 +106,6 @@ class ViewCreditApplication extends ViewRecord
                     TextInput::make('additional_fees')->label('Biaya tambahan (Rp)')->numeric()->minValue(0)
                         ->maxValue(999999999999)->required()->default(fn () => $this->record->additional_fees),
                 ]),
-            Actions\Action::make('download_credit_file')
-                ->label('Unduh Dokumen / Bukti')
-                ->visible(fn () => (bool) $this->availableFiles())
-                ->schema([Select::make('file')->label('File')->options(fn () => $this->availableFiles())->required()])
-                ->action(function (array $data) {
-                    abort_unless(CreditApplicationResource::canView($this->record), 403);
-                    abort_unless(array_key_exists($data['file'], $this->availableFiles()), 404);
-                    $path = $data['file'] === 'transfer'
-                        ? $this->record->shortfallPayment()?->proof_path
-                        : ($this->record->documents[$data['file']] ?? null);
-                    abort_unless($path && str_starts_with($path, 'credit/'.$this->record->id.'/') && Storage::disk('local')->exists($path), 404);
-
-                    return Storage::disk('local')->download($path, null, ['Cache-Control' => 'private, no-store']);
-                }),
             $this->workflowAction('send_documents', 'Catat Dokumen Dikirim', ['documents_submitted'],
                 fn () => $workflow->sendDocuments($this->record))
                 ->requiresConfirmation()
@@ -149,14 +157,23 @@ class ViewCreditApplication extends ViewRecord
             });
     }
 
-    private function availableFiles(): array
+    public function downloadCreditFile(string $slot)
     {
-        $files = array_intersect_key(CreditApplication::DOCUMENTS, array_filter($this->record->documents ?? []));
-        if ($this->record->shortfallPayment()?->proof_path) {
-            $files['transfer'] = 'Bukti transfer kekurangan DP';
-        }
+        $credit = $this->getRecord();
+        abort_unless(CreditApplicationResource::canView($credit), 403);
+        abort_unless($credit->order && $credit->usesInitialQr(), 404);
+        abort_unless($slot === 'transfer' || isset(CreditApplication::DOCUMENTS[$slot]), 404);
 
-        return $files;
+        $path = $slot === 'transfer'
+            ? $credit->shortfallPayment()?->proof_path
+            : ($credit->documents[$slot] ?? null);
+        $disk = Storage::disk('local');
+        abort_unless($path && dirname($path) === 'credit/'.$credit->id && $disk->exists($path), 404);
+
+        return $disk->download($path, $slot.'-'.$credit->id.'.'.pathinfo($path, PATHINFO_EXTENSION), [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     protected function issueSpkAction(): Actions\Action

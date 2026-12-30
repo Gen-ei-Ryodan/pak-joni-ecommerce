@@ -28,7 +28,7 @@
         <link rel="stylesheet" href="{{ asset('assets/css/navbar.css') }}?v=5">
         <link rel="stylesheet" href="{{ asset('assets/css/button.css') }}?v=3">
         <link rel="stylesheet" href="{{ asset('assets/css/card.css') }}?v=3">
-        <link rel="stylesheet" href="{{ asset('assets/css/homepage.css') }}?v=7">
+        <link rel="stylesheet" href="{{ asset('assets/css/homepage.css') }}?v=8">
         <link rel="stylesheet" href="{{ asset('assets/css/product.css') }}?v=2">
         <link rel="stylesheet" href="{{ asset('assets/css/auth.css') }}?v=9">
 
@@ -79,10 +79,9 @@
                              <button class="nav-dropdown-toggle" data-dropdown-toggle="produk">Produk <span class="dd-arrow">&#9662;</span></button>
                              <div class="nav-dropdown-menu nav-product-menu" data-dropdown-menu="produk">
                                  @php
-                                     $navCategoryMap = $navCategoryTypes->keyBy('slug');
+                                     $navCategoryMap = $navCategoryTypes->keyBy(fn ($ct) => strtolower(trim($ct->slug)));
                                       $navProductCards = [
                                           ['slug' => 'motor', 'label' => 'Motor', 'eyebrow' => 'Kendaraan harian', 'image' => 'MOTOR.jpeg'],
-                                          ['slug' => 'mobil', 'label' => 'Mobil', 'eyebrow' => 'Kenyamanan berkendara', 'image' => 'MOBIL.jpeg'],
                                           ['slug' => 'atv', 'label' => 'ATV', 'eyebrow' => 'Petualangan tanpa batas', 'image' => 'ATV.jpeg'],
                                           ['slug' => 'sparepart', 'label' => 'Part Mechanic Support', 'eyebrow' => 'Suku cadang pilihan', 'image' => 'PARTS.jpeg'],
                                       ];
@@ -93,15 +92,14 @@
                                      <span class="nav-product-title">Pilih kebutuhan Anda</span>
                                  </div>
 
-<div class="nav-product-categories">
+                                  <div class="nav-product-categories">
                                        @foreach($navProductCards as $card)
                                            @php
                                                $ct = $navCategoryMap->get($card['slug']);
-                                               $cardUrl = $ct ? route('buyer.product.choose', ['categoryType' => $ct->slug]) : '#';
                                            @endphp
                                            @if($ct)
                                                <div class="nav-product-category">
-                                                   <a class="nav-product-card" href="{{ $cardUrl }}">
+                                                   <a class="nav-product-card" href="{{ route('buyer.product.choose', ['categoryType' => $ct->slug]) }}">
                                                       <span class="nav-product-image"><img src="{{ asset($card['image']) }}" alt="{{ $card['label'] }}"></span>
                                                       <span class="nav-product-card-copy">
                                                           <span class="nav-product-eyebrow">{{ $card['eyebrow'] }}</span>
@@ -114,11 +112,19 @@
                                       @endforeach
                                   </div>
 
-                                 {{-- Keep the complete category data available for future categories without adding them to the visual menu. --}}
-                                  @foreach($navCategoryTypes as $ct)
-                                       @continue(in_array($ct->slug, ['motor', 'mobil', 'atv', 'sparepart'], true))
-                                       <a class="nav-product-extra-link" href="{{ route('buyer.category-brand', ['categoryType' => $ct->slug, 'brand' => 'all']) }}">{{ $ct->name }}</a>
-                                   @endforeach
+                                  <div class="nav-product-divider"></div>
+                                  <div class="nav-catalog-links">
+                                      @foreach(['buyer.price-list' => 'Daftar Harga (PDF)', 'buyer.part-catalog' => 'Katalog Parts (PDF)'] as $catalogRoute => $label)
+                                          <a class="nav-catalog-card" href="{{ route($catalogRoute) }}">
+                                              <span class="nav-catalog-icon" aria-hidden="true">
+                                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                                                      <path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/>
+                                                  </svg>
+                                              </span>
+                                              <span>{{ $label }}</span>
+                                          </a>
+                                      @endforeach
+                                  </div>
                              </div>
                          </div>
 

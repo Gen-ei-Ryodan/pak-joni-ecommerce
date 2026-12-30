@@ -54,6 +54,16 @@ class AdminRbacSmokeTest extends TestCase
         $this->actingAs($admin)->get('/admin/categories/type/' . $type->id)->assertOk();
     }
 
+    public function test_category_buttons_and_menu_description_are_visible(): void
+    {
+        $admin = $this->superAdmin();
+        $motor = CategoryType::create(['name' => 'Motor', 'slug' => 'motor', 'is_active' => true, 'sort_order' => 1]);
+        CategoryType::create(['name' => 'Material Pendukung', 'slug' => 'item', 'is_active' => true, 'sort_order' => 2]);
+        $this->actingAs($admin)->get('/admin/categories/type/'.$motor->id)->assertOk()
+            ->assertSee('Kategori Motor')->assertSee('Kategori Material Pendukung')
+            ->assertSee('Kelola kategori produk sesuai jenis yang dipilih.');
+    }
+
     public function test_role_form_lists_new_modules(): void
     {
         $modules = PermissionRegistry::modules();

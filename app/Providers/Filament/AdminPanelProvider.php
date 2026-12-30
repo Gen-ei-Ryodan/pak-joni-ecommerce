@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Auth\GlobalLogin;
 use App\Filament\Pages\Dashboard;
 use Filament\Navigation\NavigationItem;
+use Filament\Navigation\NavigationGroup;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -33,6 +34,20 @@ class AdminPanelProvider extends PanelProvider
                     ->url(config('auth.global_accounts_url'))
                     ->icon('heroicon-o-users'),
             ] : [])
+            ->navigationGroups([
+                NavigationGroup::make('Sales'),
+                NavigationGroup::make('Catalog')->collapsed(),
+                NavigationGroup::make('KATEGORI')->collapsed(),
+                NavigationGroup::make('Parts')->collapsed(),
+                NavigationGroup::make('Banners')->collapsed(),
+                NavigationGroup::make('Content')->collapsed(),
+                NavigationGroup::make('Homepage')->collapsed(),
+                NavigationGroup::make('Inbox')->collapsed(),
+                NavigationGroup::make('Laporan')->collapsed(),
+                NavigationGroup::make('Settings')->collapsed(),
+            ])
+            ->renderHook(\Filament\View\PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
+                fn () => view('filament.partials.menu-guide'))
             ->brandName('JOMOTO CENTER')
             ->colors([
                 'primary' => Color::Orange,

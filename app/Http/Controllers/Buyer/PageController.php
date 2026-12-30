@@ -203,7 +203,7 @@ class PageController extends Controller
     {
         $type = CategoryType::where('slug', $categoryType)->where('is_active', true)->firstOrFail();
 
-        $isSparepart = $type->slug === 'sparepart';
+        $isSparepart = strtolower($type->slug) === 'sparepart';
 
         $brands = Brand::query()
             ->where('is_active', true)
@@ -394,7 +394,7 @@ class PageController extends Controller
             ->when($brandModel, fn($q) => $q->where('brand_id', $brandModel->id))
             ->when($selectedCategory, fn($q) => $q->whereHas('category', fn($c) => $c->where('slug', $selectedCategory)));
 
-        if ($type->slug === 'sparepart') {
+        if (strtolower($type->slug) === 'sparepart') {
             $itemsQuery->with(['compatibleMotors.brand', 'compatibleMotors.type']);
             if ($selectedMotor) {
                 $itemsQuery->whereHas('compatibleMotors', fn($mq) => $mq->where('items.slug', $selectedMotor)->orWhere('items.id', $selectedMotor));
@@ -407,7 +407,7 @@ class PageController extends Controller
 
         // Daftar motor kompatibel untuk filter sparepart (hanya motor aktif yang memiliki relasi kompatibel dengan sparepart)
         $compatibleMotors = collect();
-        if ($type->slug === 'sparepart') {
+        if (strtolower($type->slug) === 'sparepart') {
             $compatibleMotors = Item::query()
                 ->whereHas('compatibleSpareparts')
                 ->where('status', 'active')

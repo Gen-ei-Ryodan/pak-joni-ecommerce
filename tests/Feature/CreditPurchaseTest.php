@@ -434,6 +434,59 @@ class CreditPurchaseTest extends TestCase
             ->assertDontSee('id="pay-button-sidebar"', false);
     }
 
+    public function test_credit_actions_are_inside_their_progress_sections(): void
+    {
+        $credit = $this->placeCreditOrder($this->buyer())->creditApplication;
+        $admin = $this->admin();
+        foreach ([
+            'simulation' => ['Simulasi', 'Kirim Simulasi'],
+            'documents_submitted' => ['Dokumen', 'Catat Dokumen Dikirim'],
+            'shortfall_review' => ['Kekurangan DP', 'Verifikasi Kekurangan DP', 'Minta Unggah Ulang Bukti'],
+            'leasing_invoice' => ['Penagihan Leasing', 'Catat Tagihan Dikirim'],
+            'leasing_settlement' => ['Pelunasan Leasing', 'Catat Pelunasan Leasing'],
+            'credit_cancelled' => ['Pengembalian DP', 'Catat Refund Manual'],
+            'leasing_survey' => ['Persetujuan Leasing', 'Catat Persetujuan Leasing', 'Catat Penolakan Leasing'],
+        ] as $stage => $labels) {
+            $credit->forceFill(['stage' => $stage])->save();
+            $page = Livewire::actingAs($admin)->test(
+                \App\Filament\Resources\CreditApplicationResource\Pages\ViewCreditApplication::class,
+                ['record' => $credit->getRouteKey()]
+            );
+            $this->assertSame(['open_order'], array_map(fn ($action) => $action->getName(), $page->instance()->getCachedHeaderActions()));
+            $labels[0] = 'Progress '.$labels[0];
+            $page->assertSeeInOrder($labels);
+        }
+        $page->call('mountAction', 'reject_leasing', [], ['schemaComponent' => 'infolist.progress_leasing_survey'])
+            ->assertSet('mountedActions.0.name', 'reject_leasing')->call('unmountAction');
+        $page->call('mountAction', 'approve_leasing', [], ['schemaComponent' => 'infolist.progress_leasing_survey'])
+            ->assertSet('mountedActions.0.name', 'approve_leasing')->set('mountedActions.0.data.po_number', 'PO-TEST')
+            ->set('mountedActions.0.data.po_date', now()->toDateString())
+            ->set('mountedActions.0.data.leasing_dp_amount', 2500000)
+            ->call('callMountedAction')->assertHasNoErrors();
+        $this->assertSame('dp_shortfall', $credit->refresh()->stage);
+    }
+
+    public function test_admin_downloads_individual_credit_files(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('local');
+        $credit = $this->placeCreditOrder($this->buyer())->creditApplication;
+        $base = 'credit/'.$credit->id.'/';
+        $disk->put($base.'identity.pdf', 'identity');
+        $disk->put($base.'proof.jpg', 'proof');
+        $credit->forceFill(['stage' => 'credit_documents', 'documents' => ['ktp' => $base.'identity.pdf']])->save();
+        $credit->payments()->make(['type' => 'dp_shortfall', 'payer_type' => 'customer', 'amount' => 100000,
+            'method' => 'transfer', 'paid_at' => now()])->forceFill(['proof_path' => $base.'proof.jpg'])->save();
+        $page = Livewire::actingAs($this->admin())->test(
+            \App\Filament\Resources\CreditApplicationResource\Pages\ViewCreditApplication::class,
+            ['record' => $credit->getRouteKey()]
+        );
+        $page->assertSee('KTP pemohon')->assertSee('Bukti transfer kekurangan DP')
+            ->assertDontSee('Unduh Dokumen / Bukti')->assertDontSee('Unduh Kartu Keluarga')
+            ->call('downloadCreditFile', 'ktp')->assertFileDownloaded('ktp-'.$credit->id.'.pdf', 'identity')
+            ->call('downloadCreditFile', 'transfer')->assertFileDownloaded('transfer-'.$credit->id.'.jpg', 'proof')
+            ->call('downloadCreditFile', 'kk')->assertStatus(404);
+    }
+
     public function test_admin_can_track_and_open_credit_documents(): void
     {
         $order = $this->placeCreditOrder($this->buyer());

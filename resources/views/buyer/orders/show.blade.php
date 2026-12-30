@@ -61,8 +61,8 @@
     @endif
 
     @if($order->isCashVehicle() && $order->isDpPaid() && (float) $order->remaining_amount > 0)
-        @php($rpRemaining = number_format((float) $order->remaining_amount, 0, ',', '.'))
-        @php($rpDp = number_format((float) $order->dp_amount, 0, ',', '.'))
+        @php $rpRemaining = number_format((float) $order->remaining_amount, 0, ',', '.'); @endphp
+        @php $rpDp = number_format((float) $order->dp_amount, 0, ',', '.'); @endphp
         <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div>
                 <div style="font-weight:700;font-size:14px;color:#b45309;">Pembayaran Tahap 1 (DP Rp {{ $rpDp }}) Berhasil ✓</div>
@@ -278,7 +278,7 @@
                     </div>
                 @else
                     <div class="card-title-sm">Shipping Address</div>
-                    @php($addr = $order->address_snapshot)
+                    @php $addr = $order->address_snapshot; @endphp
                     <div class="shipping-name">{{ $addr['recipient_name'] ?? '-' }}</div>
                     <div class="shipping-detail">
                         {{ $addr['phone'] ?? '-' }}<br>
@@ -380,27 +380,44 @@
                         @endif
                     </div>
                 @endif
-                <div class="timeline-modern">
-                    @php($hasCurrentStep = false)
+                @php
+                    $doneSteps = collect($orderTimeline)->filter(fn ($step) => (bool) $step['done'])->count();
+                    $timelineCount = max(1, count($orderTimeline));
+                    $progressPercent = (int) round(($doneSteps / $timelineCount) * 100);
+                    $stageCards = [
+                        ['label' => 'Pesanan dibuat', 'done' => $doneSteps >= 1],
+                        ['label' => 'Diproses', 'done' => collect($orderTimeline)->contains(fn ($step) => ($step['label'] ?? '') === 'Processing' && $step['done']) || collect($orderTimeline)->contains(fn ($step) => str_contains(strtolower($step['label'] ?? ''), 'diproses') && $step['done'])],
+                        ['label' => 'Dalam pengiriman', 'done' => collect($orderTimeline)->contains(fn ($step) => in_array(strtolower($step['label'] ?? ''), ['shipped', 'dikirim', 'siap diambil / shipped'], true) && $step['done'])],
+                        ['label' => 'Selesai', 'done' => collect($orderTimeline)->contains(fn ($step) => in_array(strtolower($step['label'] ?? ''), ['completed', 'complete', 'selesai'], true) && $step['done'])],
+                    ];
+                @endphp
+                <div class="order-tracking-summary" aria-label="Ringkasan progres pesanan">
+                    <div class="order-tracking-progress"><span style="width:{{ $progressPercent }}%"></span></div>
+                    <div class="order-tracking-stages">
+                        @foreach($stageCards as $stage)
+                            <div class="order-tracking-stage {{ $stage['done'] ? 'is-done' : '' }}">
+                                <span class="order-tracking-stage-icon" aria-hidden="true">{{ $stage['done'] ? '✓' : '·' }}</span>
+                                <span>{{ $stage['label'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="order-tracking-history">
+                    @php $hasCurrentStep = false; @endphp
                     @foreach($orderTimeline as $step)
-                        @php($isCurrentStep = !$hasCurrentStep && !$step['done'] && ($step['current'] ?? false))
-                        @php($hasCurrentStep = $hasCurrentStep || $isCurrentStep)
-                        <div class="timeline-step">
-                            <div class="timeline-indicator">
-                                <div class="timeline-dot {{ $step['done'] ? 'done' : ($isCurrentStep ? 'current' : '') }}"></div>
-                                @if(!$loop->last)
-                                    <div class="timeline-line {{ $step['done'] ? 'done' : 'pending' }}"></div>
-                                @endif
-                            </div>
-                            <div class="timeline-content">
-                                <div class="timeline-label {{ !$step['done'] ? 'pending' : '' }}">{{ $step['label'] }}</div>
+                        @php $isCurrentStep = !$hasCurrentStep && !$step['done'] && ($step['current'] ?? false); @endphp
+                        @php $hasCurrentStep = $hasCurrentStep || $isCurrentStep; @endphp
+                        <div class="order-tracking-event {{ $step['done'] ? 'is-done' : ($isCurrentStep ? 'is-current' : '') }}">
+                            <span class="order-tracking-marker" aria-hidden="true">{{ $step['done'] ? '✓' : '' }}</span>
+                            <div class="order-tracking-event-copy">
+                                <div class="order-tracking-event-title">{{ $step['label'] }}</div>
                                 @if(!empty($step['description']))
-                                    <div class="muted" style="font-size:11px;line-height:1.5;">{{ $step['description'] }}</div>
-                                @endif
-                                @if($step['time'])
-                                    <div class="timeline-time">{{ $step['time']->format('d M Y, H:i') }}</div>
+                                    <div class="order-tracking-event-description">{{ $step['description'] }}</div>
                                 @endif
                             </div>
+                            <time class="order-tracking-event-time">
+                                {{ $step['time'] ? $step['time']->format('d M Y H:i') : 'Menunggu' }}
+                            </time>
                         </div>
                     @endforeach
                 </div>

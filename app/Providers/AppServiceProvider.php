@@ -26,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
         Auth::provider('jomoto_global', fn ($app, array $config) => new GlobalUserProvider($app['hash'], $config['model']));
         Auth::provider('jomoto_global_reset', fn ($app, array $config) => new GlobalPasswordResetProvider($app['hash'], $config['model']));
 
+        \Filament\Tables\Table::configureUsing(fn (\Filament\Tables\Table $table) => $table
+            ->filtersFormColumns(1)->filtersFormMaxHeight('65vh'));
+
         Paginator::defaultView('pagination.simple-dark');
 
         $livewireTmp = Storage::disk('local')->path('livewire-tmp');

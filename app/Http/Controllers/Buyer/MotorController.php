@@ -55,11 +55,11 @@ class MotorController
             ]);
         }
 
-        if ($item->type->slug === 'sparepart') {
+        if (strtolower($item->type->slug) === 'sparepart') {
             $item->load(['compatibleMotors.brand', 'compatibleMotors.type']);
         }
 
-        $tab = $request->tab === 'parts' && $item->type->slug !== 'sparepart' ? 'parts' : 'detail';
+        $tab = $request->tab === 'parts' && in_array(strtolower($item->type->slug), ['motor', 'mobil', 'atv'], true) ? 'parts' : 'detail';
 
         $partSearch = trim((string) ($request->q ?? $request->search ?? ''));
 
@@ -80,7 +80,7 @@ class MotorController
         $parts = $partsQuery->with(['category', 'defaultVariant'])->paginate(12);
 
         // Sparepart yang kompatibel dengan motor ini (untuk tab sparepart).
-        $compatibleSpareparts = $item->type->slug === 'sparepart'
+        $compatibleSpareparts = strtolower($item->type->slug) === 'sparepart'
             ? collect()
             : $item->compatibleSpareparts()
                 ->where('status', 'active')

@@ -29,6 +29,22 @@ class AdminItemSparepartFormTest extends TestCase
         return [$motor, $sparepart];
     }
 
+    public function test_category_filter_only_offers_categories_for_selected_product_type(): void
+    {
+        [$motor, $sparepart] = $this->seedTypes();
+        $material = CategoryType::create(['name' => 'Material Pendukung', 'slug' => 'item', 'sort_order' => 3, 'is_active' => true]);
+        foreach ([$motor, $sparepart, $material] as $type) {
+            \App\Models\Category::create(['name' => 'Kategori '.$type->name, 'slug' => 'kategori-'.$type->slug, 'category_type_id' => $type->id, 'is_active' => true]);
+        }
+        $this->actingAs($this->admin());
+        foreach ([$motor, $sparepart, $material] as $type) {
+            $page = Livewire::test(ListItemsByType::class)->set('activeCategoryTypeId', (string) $type->id);
+            $options = $page->instance()->getTableFiltersForm()->getComponent('category_id')->getChildSchema()->getComponent('value')->getOptions();
+            $this->assertContains('Kategori '.$type->name, $options);
+            $this->assertCount(1, $options);
+        }
+    }
+
     public function test_sparepart_item_admin_list_page_renders(): void
     {
         [$motor, $sparepart] = $this->seedTypes();

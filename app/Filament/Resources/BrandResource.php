@@ -24,6 +24,8 @@ class BrandResource extends Resource
     protected static string $permissionModule = 'brands';
 
     protected static ?string $model = Brand::class;
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
     protected static string|UnitEnum|null $navigationGroup = 'Catalog';
     protected static ?int $navigationSort = 0;

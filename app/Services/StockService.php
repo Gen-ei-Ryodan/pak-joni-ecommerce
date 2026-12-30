@@ -48,6 +48,27 @@ class StockService
         });
     }
 
+    public function setAdminStock(Model $record, int $target, string $notes): void
+    {
+        DB::transaction(function () use ($record, $target, $notes) {
+            $locked = $record->newQuery()->lockForUpdate()->findOrFail($record->getKey());
+            $delta = $target - (int) $locked->stock;
+            if (!$delta) return;
+            $this->adjustStock($locked, $delta, 'manual', $notes, 'center_admin');
+            DB::afterCommit(function () {
+                $script = dirname(base_path()).'/jomoto-global-app/scripts/center-sales.php';
+                if (!is_file($script)) return;
+                try {
+                    $job = new \Symfony\Component\Process\Process(['/usr/local/bin/php', $script], base_path());
+                    $job->setTimeout(8)->mustRun();
+                } catch (\Throwable $e) {
+                    report($e);
+                    \Filament\Notifications\Notification::make()->warning()->title('Sinkronisasi stok tertunda. Sistem akan mencoba kembali.')->send();
+                }
+            });
+        });
+    }
+
     public function setStock(
         Model $stockable,
         int $newStock,

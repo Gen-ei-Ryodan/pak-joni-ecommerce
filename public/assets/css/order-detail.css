@@ -370,3 +370,33 @@
     position: static;
   }
 }
+
+
+/* Shipping style timeline used on the customer order detail page. */
+.order-tracking-summary { margin: 4px 0 22px; }
+.order-tracking-progress { height: 7px; overflow: hidden; border-radius: 99px; background: #e8edf2; }
+.order-tracking-progress span { display: block; height: 100%; border-radius: inherit; background: #1452b8; transition: width .25s ease; }
+.order-tracking-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.order-tracking-stage { display: flex; align-items: center; gap: 7px; color: #8993a1; font-size: 10px; line-height: 1.35; }
+.order-tracking-stage-icon { display: grid; flex: 0 0 22px; width: 22px; height: 22px; place-items: center; border: 1px solid #dce2e9; border-radius: 50%; color: #a5afba; font-size: 15px; font-weight: 700; }
+.order-tracking-stage.is-done { color: #26384c; font-weight: 650; }
+.order-tracking-stage.is-done .order-tracking-stage-icon { border-color: #1452b8; background: #1452b8; color: white; }
+.order-tracking-history { padding-left: 2px; }
+.order-tracking-event { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 10px; min-height: 58px; padding-bottom: 15px; }
+.order-tracking-event:not(:last-child)::after { position: absolute; top: 25px; bottom: -2px; left: 10px; width: 2px; background: #e0e5ec; content: ''; }
+.order-tracking-event.is-done:not(:last-child)::after { background: #1452b8; }
+.order-tracking-marker { position: relative; z-index: 1; display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid #d5dce5; border-radius: 50%; background: #fff; color: #fff; font-size: 12px; font-weight: 700; }
+.order-tracking-event.is-done .order-tracking-marker { border-color: #1452b8; background: #1452b8; }
+.order-tracking-event.is-current .order-tracking-marker { border-color: #1452b8; box-shadow: 0 0 0 4px #1452b81c; }
+.order-tracking-event-copy { min-width: 0; padding-top: 2px; }
+.order-tracking-event-title { color: #29384a; font-size: 12px; font-weight: 650; line-height: 1.4; }
+.order-tracking-event:not(.is-done) .order-tracking-event-title { color: #7d8997; font-weight: 500; }
+.order-tracking-event-description { margin-top: 3px; color: #778391; font-size: 11px; line-height: 1.45; }
+.order-tracking-event-time { padding-top: 3px; color: #788493; font-size: 10px; text-align: right; white-space: nowrap; }
+@media (max-width: 520px) {
+  .order-tracking-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 6px; }
+  .order-tracking-stage { font-size: 9px; }
+  .order-tracking-event { grid-template-columns: 26px minmax(0, 1fr); gap: 8px; }
+  .order-tracking-event-time { grid-column: 2; padding-top: 0; text-align: left; white-space: normal; }
+  .order-tracking-event:not(:last-child)::after { left: 10px; }
+}

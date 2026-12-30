@@ -470,7 +470,9 @@
   position: relative;
   border-radius: 24px;
   overflow: hidden;
-  background-size: cover;
+  background-color: #fff;
+  background-size: contain;
+  background-repeat: no-repeat;
   background-position: center;
   text-decoration: none;
   display: flex;
@@ -495,10 +497,13 @@
   inset: 0;
   background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.3) 40%, rgba(0,0,0,0.05) 70%);
   z-index: 1;
+  opacity: 0;
   transition: opacity 0.4s ease;
 }
 
-.promo-card:hover::after {
+.promo-card:hover::after,
+.promo-card:focus-visible::after {
+  opacity: 1;
   background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.35) 40%, rgba(0,0,0,0.1) 70%);
 }
 
@@ -507,6 +512,15 @@
   z-index: 2;
   padding: 36px;
   color: #fff;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.promo-card:hover .promo-card-body,
+.promo-card:focus-visible .promo-card-body {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .promo-card-tag {

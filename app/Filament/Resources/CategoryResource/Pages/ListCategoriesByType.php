@@ -12,9 +12,17 @@ class ListCategoriesByType extends ListRecords
 {
     protected static string $resource = CategoryResource::class;
 
+    public ?int $activeCategoryTypeId = null;
+
+    public function mount(): void
+    {
+        parent::mount();
+        $this->activeCategoryTypeId = $this->getCategoryTypeId();
+    }
+
     public function getCategoryTypeId(): int
     {
-        $param = request()?->route('categoryType');
+        $param = $this->activeCategoryTypeId ?? request()?->route('categoryType');
 
         return match (true) {
             $param instanceof CategoryType => $param->id,
@@ -37,7 +45,15 @@ class ListCategoriesByType extends ListRecords
     protected function getHeaderActions(): array
     {
         $typeId = $this->getCategoryTypeId();
+        $switches = CategoryType::query()->where('is_active', true)->orderBy('sort_order')->get()
+            ->filter(fn ($type) => CategoryResource::canType('view_any', $type->id))
+            ->map(fn ($type) => Actions\Action::make('type_'.$type->id)
+                ->label('Kategori '.$type->name)
+                ->color((int) $type->id === $typeId ? 'primary' : 'gray')
+                ->url(CategoryResource::getUrl('byType', ['categoryType' => $type->id])))
+            ->all();
         return [
+            ...$switches,
             Actions\CreateAction::make()
                 ->url(fn () => CategoryResource::getUrl('create', ['category_type_id' => $typeId])),
         ];

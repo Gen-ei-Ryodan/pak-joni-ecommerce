@@ -7,10 +7,8 @@ use App\Filament\Concerns\HasTypePermissions;
 use App\Filament\Resources\ItemResource\Pages;
 use App\Models\CategoryType;
 use App\Models\Item;
-use App\Services\StockService;
 use Filament\Forms;
 use Filament\Navigation\NavigationItem;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -35,6 +33,8 @@ class ItemResource extends Resource
     }
 
     protected static ?string $model = Item::class;
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cube';
     protected static ?string $navigationLabel = 'Item';
     protected static string|UnitEnum|null $navigationGroup = 'Catalog';
@@ -110,7 +110,7 @@ class ItemResource extends Resource
                 Tables\Columns\TextColumn::make('total_stock')
                     ->label('Total Stok')
                     ->numeric()
-                    ->getStateUsing(fn ($record) => $record->colors->sum('stock'))
+                    ->getStateUsing(fn ($record) => $record->colors->isEmpty() ? $record->stock : $record->colors->sum('stock'))
                     ->description(fn ($record) => $record->colors->count() . ' varian'),
                 Tables\Columns\TextColumn::make('stock_status')->label('Status Stok')->badge()
                     ->color(fn ($s) => match ($s) { 'ready' => 'success', 'indent' => 'warning', default => 'gray' })
@@ -130,86 +130,9 @@ class ItemResource extends Resource
                     ->visible(fn ($livewire) => $livewire instanceof Pages\ListItemsByType
                         && $livewire->getCategoryType()?->slug === 'sparepart'),
                 Tables\Filters\SelectFilter::make('category_id')->label('Kategori')
-                    ->relationship('category', 'name')->searchable()->preload(),
-            ], layout: Tables\Enums\FiltersLayout::AboveContent)
+                    ->relationship('category', 'name', modifyQueryUsing: fn (\Illuminate\Database\Eloquent\Builder $query, $livewire) => $query->where('category_type_id', $livewire instanceof Pages\ListItemsByType ? $livewire->getCategoryTypeId() : 0))->searchable()->preload(),
+            ])
             ->actions([
-                \Filament\Actions\Action::make('manage_stock')
-                    ->label('Kelola Stok')
-                    ->icon('heroicon-o-archive-box')
-                    ->color('primary')
-                    ->visible(fn (Item $record): bool => static::canType('manage', $record->category_type_id ?? null))
-                    ->modalHeading(fn (Item $record) => 'Kelola Stok: ' . $record->name)
-                    ->modalDescription('Ubah kuantitas stok varian langsung dan catat riwayat mutasi.')
-                    ->modalSubmitActionLabel('Simpan Perubahan Stok')
-                    ->form(function (Item $record): array {
-                        $record->load('colors');
-                        $fields = [];
-
-                        if ($record->colors->isEmpty()) {
-                            $fields[] = Forms\Components\Placeholder::make('info_no_variants')
-                                ->label('Informasi')
-                                ->content('Item ini belum memiliki varian warna terpisah. Silakan masukkan stok utama item:');
-
-                            $fields[] = Forms\Components\TextInput::make('stock_main')
-                                ->label('Stok Item')
-                                ->numeric()
-                                ->minValue(0)
-                                ->default((int) $record->stock)
-                                ->required();
-                        } else {
-                            foreach ($record->colors as $color) {
-                                $fields[] = Forms\Components\TextInput::make("stock_color_{$color->id}")
-                                    ->label("Stok: {$color->name}")
-                                    ->helperText("Stok saat ini: {$color->stock} unit")
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->default($color->stock)
-                                    ->required();
-                            }
-                        }
-
-                        $fields[] = Forms\Components\TextInput::make('notes')
-                            ->label('Catatan Mutasi')
-                            ->placeholder('Penyesuaian stok langsung oleh admin')
-                            ->default('Penyesuaian stok langsung oleh admin');
-
-                        return $fields;
-                    })
-                    ->action(function (Item $record, array $data): void {
-                        $stockService = app(StockService::class);
-                        $notes = $data['notes'] ?? 'Penyesuaian stok langsung oleh admin';
-                        $record->load('colors');
-
-                        if ($record->colors->isEmpty()) {
-                            $newStock = (int) ($data['stock_main'] ?? 0);
-                            $stockService->setStock($record, $newStock, $notes);
-                            $record->update([
-                                'stock' => $newStock,
-                                'stock_status' => $newStock > 0 ? 'ready' : 'indent',
-                                'stock_updated_at' => now(),
-                            ]);
-                        } else {
-                            foreach ($record->colors as $color) {
-                                $key = "stock_color_{$color->id}";
-                                if (isset($data[$key])) {
-                                    $newStock = (int) $data[$key];
-                                    $stockService->setStock($color, $newStock, $notes);
-                                }
-                            }
-                            $totalStock = $record->colors()->sum('stock');
-                            $record->update([
-                                'stock' => $totalStock,
-                                'stock_status' => $totalStock > 0 ? 'ready' : 'indent',
-                                'stock_updated_at' => now(),
-                            ]);
-                        }
-
-                        Notification::make()
-                            ->title('Stok Berhasil Diperbarui')
-                            ->body("Stok untuk {$record->name} berhasil disimpan.")
-                            ->success()
-                            ->send();
-                    }),
                 \Filament\Actions\EditAction::make(),
                 \Filament\Actions\DeleteAction::make(),
             ])
@@ -328,8 +251,8 @@ class ItemResource extends Resource
                 Forms\Components\TextInput::make('sort_order')->numeric()->default(0),
             ])->columns(2),
 
-            Section::make('Varian Warna & Stok')
-                ->description('Stok dikelola per varian warna. Total stok adalah jumlah dari semua varian.')
+            Section::make('Varian Warna')
+                ->description('Jumlah stok per varian dikelola melalui aplikasi Stock Jomoto.')
                 ->schema([
                     Forms\Components\Repeater::make('colors')
                         ->relationship('colors')
@@ -341,12 +264,6 @@ class ItemResource extends Resource
                             Forms\Components\FileUpload::make('image_path')
                                 ->label('Gambar Warna')->image()->imagePreviewHeight('100')
                                 ->disk('public')->directory('items/colors')->maxSize(5120),
-                            Forms\Components\TextInput::make('stock')
-                                ->label('Stok')
-                                ->integer()
-                                ->minValue(0)
-                                ->default(0)
-                                ->required(),
                             Forms\Components\TextInput::make('weight')
                                 ->label('Weight (gram)')->integer()->minValue(0)->default(100),
                             Forms\Components\TextInput::make('sort_order')

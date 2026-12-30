@@ -135,11 +135,11 @@ class OrderResource extends Resource
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'unpaid' => 'Unpaid',
-                        'paid' => 'Paid',
-                        'processing' => 'Processing',
-                        'shipped' => 'Shipped',
-                        'completed' => 'Completed',
-                        'cancelled' => 'Cancelled',
+                        'paid' => 'Dibayar',
+                        'processing' => 'Diproses',
+                        'shipped' => 'Dikirim',
+                        'completed' => 'Selesai',
+                        'cancelled' => 'Dibatalkan',
                         default => $state,
                     }),
 
@@ -154,10 +154,11 @@ class OrderResource extends Resource
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pending',
-                        'paid' => 'Paid',
-                        'failed' => 'Failed',
-                        'expired' => 'Expired',
+                        'pending' => 'Menunggu',
+                        'paid' => 'Lunas',
+                        'dp_paid' => 'DP Terbayar',
+                        'failed' => 'Gagal',
+                        'expired' => 'Kedaluwarsa',
                         default => $state,
                     }),
 
@@ -220,24 +221,25 @@ class OrderResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->label('Status')
+                    ->label('Status Pesanan')
                     ->options([
-                        'unpaid' => 'Unpaid',
-                        'paid' => 'Paid',
-                        'processing' => 'Processing',
-                        'shipped' => 'Shipped',
-                        'completed' => 'Completed',
-                        'cancelled' => 'Cancelled',
+                        'unpaid' => 'Belum Dibayar',
+                        'paid' => 'Dibayar',
+                        'processing' => 'Diproses',
+                        'shipped' => 'Dikirim',
+                        'completed' => 'Selesai',
+                        'cancelled' => 'Dibatalkan',
                     ])
                     ->searchable(),
 
                 Tables\Filters\SelectFilter::make('payment_status')
-                    ->label('Payment Status')
+                    ->label('Status Pembayaran')
                     ->options([
-                        'pending' => 'Pending',
-                        'paid' => 'Paid',
-                        'failed' => 'Failed',
-                        'expired' => 'Expired',
+                        'pending' => 'Menunggu',
+                        'paid' => 'Lunas',
+                        'dp_paid' => 'DP Terbayar',
+                        'failed' => 'Gagal',
+                        'expired' => 'Kedaluwarsa',
                     ])
                     ->searchable(),
 
@@ -248,6 +250,7 @@ class OrderResource extends Resource
                         Order::PURCHASE_TYPE_CREDIT => 'Kredit',
                     ]),
             ])
+            ->filtersFormColumns(1)
             ->headerActions([
                 Actions\Action::make('export_orders')
                     ->label('Export Excel')

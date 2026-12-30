@@ -92,11 +92,11 @@
             <div class="product-brand-grid">
                 @forelse ($brands as $brand)
                     @php
-                        $brandUrl = $type->slug === 'sparepart'
+                        $brandUrl = strtolower($type->slug) === 'sparepart'
                             ? route('buyer.product.brand-pdf', ['categoryType' => $type->slug, 'brand' => $brand->slug])
                             : route('buyer.category-brand', ['categoryType' => $type->slug, 'brand' => $brand->slug]);
 
-                        $isSparepart = $type->slug === 'sparepart';
+                        $isSparepart = strtolower($type->slug) === 'sparepart';
                         $catalogCount = $brand->part_catalogs_count ?? 0;
                         $brandCount = $isSparepart && $catalogCount > 0 ? $catalogCount : ($brand->items_count ?? 0);
                         $brandCountLabel = $isSparepart && $catalogCount > 0 ? 'katalog' : strtolower($type->name);

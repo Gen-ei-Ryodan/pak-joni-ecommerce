@@ -365,6 +365,9 @@ class CreditApplicationResource extends Resource
             ['key' => 'leasing_settlement', 'label' => 'Pelunasan Leasing', 'fields' => [
                 ['payment_at', 'Pelunasan Leasing Diterima', false],
             ]],
+            ['key' => 'credit_cancelled', 'label' => 'Pengembalian DP', 'fields' => [
+                ['refund_reference', 'Referensi pengembalian', false], ['refund_completed_at', 'DP dikembalikan', false],
+            ]],
             ['key' => 'unit_pickup', 'label' => 'Penyerahan Unit', 'fields' => [
                 ['unit_pickup_at', 'Unit Diserahkan', false],
             ]],
@@ -383,9 +386,17 @@ class CreditApplicationResource extends Resource
                 default => 8,
             })
             ->tabs(collect($progresses)->map(fn (array $progress): Tab => Tab::make($progress['label'])
+                ->visible(fn (CreditApplication $record) => match ($progress['key']) {
+                    'credit_cancelled' => $record->stage === 'credit_cancelled',
+                    'unit_pickup' => $record->stage !== 'credit_cancelled',
+                    default => true,
+                })
                 ->schema([
                     self::workflowApplicationInfo(),
                     Section::make('Progress '.$progress['label'])
+                        ->key('progress_'.$progress['key'])
+                        ->footerActions([fn ($livewire) => $livewire instanceof Pages\ViewCreditApplication
+                            ? $livewire->progressActions($progress['key']) : []])
                         ->columns(2)
                         ->schema(collect($progress['fields'])->map(
                             function (array $field) {
@@ -400,7 +411,10 @@ class CreditApplicationResource extends Resource
 
                                 return $entry->placeholder('-');
                             },
-                        )->all()),
+                        )->when($progress['key'] === 'credit_documents', fn ($entries) => $entries->push(
+                            Infolists\Components\ViewEntry::make('uploaded_files')
+                                ->hiddenLabel()->columnSpanFull()->view('filament.credit.uploaded-files')
+                        ))->all()),
                 ]))->all())
             ->visible(fn (CreditApplication $record) => $record->usesInitialQr());
     }
